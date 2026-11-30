@@ -27,6 +27,9 @@ connectors, and automations. These pages give you the roles, the rules between t
 | [Gatekeeper](/docs/agent-teams/gatekeeper) | Merging: risk calls, merges your policy allows, and post-merge deploy checks | You, for high-risk merges; Sentinel watches what ships | Merges high-risk changes without you |
 | [Sentinel](/docs/agent-teams/sentinel) | Production: failed deploys, root cause, and incident issues | Engineer, for bounded fixes your policy allows; you, for the rest | Rolls back, redeploys, or edits code on its own |
 
+An optional sixth bot, [Observer](/docs/agent-teams/observer), sits outside the pipeline. It reads
+how the other five run and proposes fixes for you to approve.
+
 A request moves forward one stage at a time. Steward turns it into a well-scoped GitHub issue and
 decides whether it is small enough to start. Engineer implements it in a worker's own worktree and
 sees the pull request through CI. Reviewer reviews the exact head commit, sends findings back to
@@ -196,7 +199,7 @@ repository itself, all merges remain human-only.
 
 ## How the team improves over time
 
-The team is an owner-steered, self-improving loop. Three feedback loops carry results back into the
+The team is an owner-steered, self-improving loop. Four feedback loops carry results back into the
 work, and each one passes through you before it changes what a bot may do.
 
 ### Delivery loop: production to fixes
@@ -227,6 +230,13 @@ only after you accept a suggestion. [Learn](/docs/guides/learn) turns feedback o
 workflow into a new or improved skill. The fixes arrive as pull requests to shared skills, docs, and
 agent extensions, and each project benefits once it adopts the updated versions.
 
+### Operations loop: traces to fixes
+
+If you add [Observer](/docs/agent-teams/observer), it traces the whole team each day and finds
+problems that cross bots, such as duplicate work, wake storms, and growing chats. It proposes each
+fix on a **Needs you** item. Once you approve, the bot that owns the affected work makes the
+change, and the next trace checks whether it worked. Observer never makes a fix itself.
+
 ### What it is not
 
 This is not unsupervised self-modification. Every change to a bot's role, its trust level, or
@@ -248,6 +258,6 @@ a bot from you. See [what enforces the limits](/docs/agent-teams/setup#what-enfo
 
 - [Set up the team](/docs/agent-teams/setup) and graduate Gatekeeper to low-risk auto-merge.
 - Read each role: [Steward](/docs/agent-teams/steward), [Engineer](/docs/agent-teams/engineer),
-  [Reviewer](/docs/agent-teams/reviewer), [Gatekeeper](/docs/agent-teams/gatekeeper), and
-  [Sentinel](/docs/agent-teams/sentinel).
+  [Reviewer](/docs/agent-teams/reviewer), [Gatekeeper](/docs/agent-teams/gatekeeper),
+  [Sentinel](/docs/agent-teams/sentinel), and the optional [Observer](/docs/agent-teams/observer).
 - [Deliver a large task](/docs/agent-teams/deliver-large-tasks) across several pull requests.

@@ -242,6 +242,22 @@ If a low-risk merge causes a problem, Sentinel files the incident as usual. Retu
 stage 1 for that category, ask it to record what it missed in `memory/risk-rubric.md`, and grant
 stage 2 again only after a new run of agreed calls.
 
+## Add Observer last
+
+[Observer](/docs/agent-teams/observer) is optional and sits outside the pipeline. Add it only once
+the five bots have run on your real repositories for a while, so it has a team to trace.
+
+1. Create **Observer** with **Start from scratch** and replace its `SOUL.md` with the
+   [starter template](/docs/agent-teams/observer#starter-soulmd). Set its permission to **Ask for
+   approval** and keep **Who can ask** limited to you.
+2. Ask it to write its trace collector script and run one trace in its chat. Check that it reports
+   without changing anything.
+3. Ask it to create one daily schedule automation that starts a new conversation each run, so
+   its own context stays small. Check in its panel that the automation shows as on.
+
+Observer stays at read and report. It proposes each fix on a **Needs you** item, and the bot that
+owns the affected work makes the change after you approve.
+
 ## Troubleshooting
 
 ### A wait fires again and again
