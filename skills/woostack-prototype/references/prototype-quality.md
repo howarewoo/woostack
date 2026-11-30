@@ -89,9 +89,11 @@ Visual preference is not evidence of conversion, usability, or human authorship.
 
 ## Compare variants fairly
 
-When comparing variants, inspect each at full size in the same realistic context, viewport, theme,
-and data rather than as thumbnails or side-by-side crops. Exercise each variant's own interactions
-and states; evidence from one variant does not carry to another. Compare every variant against the
+When comparing variants, inspect each one at a time in the same realistic context and data rather
+than as thumbnails or side-by-side crops of different variants. Check each variant in both the phone
+and desktop frames of the [review page](review-page.md), in each theme, and with reduced motion, and
+use the standalone page at full size to judge scale, density, and motion exactly. Exercise each
+variant's own interactions and states; evidence from one variant does not carry to another. Compare every variant against the
 same product baseline, and keep the tradeoff summary to fit and cost. Preferring one variant is a
 design judgment, not usability evidence.
 
