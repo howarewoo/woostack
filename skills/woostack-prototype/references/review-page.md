@@ -45,7 +45,7 @@ Include only the sections that apply to the prototype, so every control does som
 | Fire | The surface has states or events worth triggering | The states that matter for this surface, such as success, error, loading then resolved, undo, long copy, a stack, and clear |
 | Page | The variant appears in more than one context | One button per context, such as the main screen and a subpage |
 | Theme | The project has more than one theme | One button per theme |
-| Motion | At least one variant has entrance or state motion | Full, Reduced, and Replay |
+| Motion | At least one variant has entrance or state motion | Full and Reduced, plus Replay while the current variant has motion |
 
 A single prototype without variants can use the same page without the Direction section.
 
@@ -70,7 +70,7 @@ instead of competing with the designs. Only `app.html` uses the project's look.
 | Swap | Selecting a variant shows it instantly, with no transition between variants, so rapid back-and-forth comparison stays direct. |
 | Fire | A fired state renders into every variant, so switching variants keeps the same state on screen. |
 | Keyboard | `1` to `N` select a variant. `←` and `→` step to the previous or next variant, wrapping at either end. Fire states use one letter each. `P` steps through pages, `D` through themes, and `M` switches reduced motion. Keep the keys the same on the review page and the standalone page. |
-| Replay | Render Replay and the `R` shortcut only when at least one variant has motion worth re-triggering. Replay restarts the current variant's motion without changing the selection. |
+| Replay | Show Replay and accept the `R` shortcut only while the current variant has motion worth re-triggering. Replay restarts the current variant's motion without changing the selection. |
 | Ignored keys | Shortcuts do nothing while focus is in an input, textarea, select, or editable content, while Alt, Control, or Meta is held, or when the prototype already handled the key. |
 | URL | Both pages keep `v`, `theme`, `page`, and `motion` in the address without adding history entries; the standalone page keeps other parameters too. `v` holds the variant's id, and a missing or invalid value falls back to the first variant, the system theme, the first page, and the system motion preference. `fire` on the standalone page fires one or more comma-separated states on load. |
 | Scale | The desktop frame scales to the width left after the sidebar and the phone frame, recomputes on resize, and shows the current percentage in its caption. |
@@ -86,16 +86,17 @@ Adapt this sketch; it needs no build step or dependency and works from `file://`
 server. It has three files in one folder:
 
 - `proto.js` holds the configuration both pages share: title, variants, fire states, pages, themes,
-  motion, and viewports. Below the configuration are the shared state, URL, and shortcut helpers;
-  keep those as they are.
+  and viewports. Mark each variant that has motion with `motion: true`; the Motion section, Replay,
+  and the `M` and `R` shortcuts follow those marks. Below the configuration are the shared state,
+  URL, and shortcut helpers; keep those as they are.
 - `app.html` is the prototype. Mark each variant's top-level container with `data-proto-variant`
-  holding its id, each context with `data-proto-page`, and variants with motion with
-  `data-proto-motion`. The `proto` prefix keeps harness attributes apart from component attributes
-  such as `data-variant`, which many component libraries already render. Replace the demo markup,
-  styles, and `fire` function with the prototype's own; keep the harness receiver. Write motion
-  styles under `:root[data-motion="full"]` so the Motion control and the system preference both
-  reduce it. Script-driven motion can restart on the `variant:replay` event, and prototype code can
-  call `window.proto.command({ set: { page: "detail" } })` to change a setting in every frame.
+  holding its id and each context with `data-proto-page`. The `proto` prefix keeps harness attributes
+  apart from component attributes such as `data-variant`, which many component libraries already
+  render. Replace the demo markup, styles, and `fire` function with the prototype's own; keep the
+  harness receiver. Write motion styles under `:root[data-motion="full"]` so the Motion control and
+  the system preference both reduce it, and give motion only to the variants marked `motion: true`.
+  Script-driven motion can restart on the `variant:replay` event, and prototype code can call
+  `window.proto.command({ set: { page: "detail" } })` to change a setting in every frame.
 - `index.html` is the review page. It builds the sidebar and frames from the configuration and needs
   no changes.
 
@@ -109,10 +110,11 @@ the review page from its own frames.
 // Shared by index.html and app.html. Edit the config; keep the order fixed so URLs and keys keep their meaning.
 window.PROTO = {
   title: "Order status notice",
+  // motion: true marks a variant with entrance or state motion worth replaying.
   variants: [
     { id: "quiet", name: "Quiet", note: "Inline line under the header" },
-    { id: "card", name: "Card", note: "Floating card, bottom left" },
-    { id: "chip", name: "Chip", note: "Compact chip, top right" },
+    { id: "card", name: "Card", note: "Floating card, bottom left", motion: true },
+    { id: "chip", name: "Chip", note: "Compact chip, top right", motion: true },
   ],
   // States worth firing for this surface. Omit the list to drop the Fire section.
   fires: [
@@ -127,7 +129,6 @@ window.PROTO = {
     { id: "detail", label: "Order detail" },
   ], // One page or none drops the Page section.
   themes: ["light", "dark"], // One theme drops the Theme section.
-  motion: true, // false drops the Motion section and Replay.
   viewports: [
     { id: "phone", label: "Phone", width: 390, height: 844 },
     { id: "desktop", label: "Desktop", width: 1280, height: 800, fit: true },
@@ -139,6 +140,9 @@ window.PROTO = {
   const P = window.PROTO;
   const ids = (list) => (list ?? []).map((item) => item.id ?? item);
   const pick = (value, list, fallback) => (list.includes(value) ? value : fallback);
+  // Motion and Replay follow the variants marked motion: true.
+  P.hasMotion = (id) => Boolean(P.variants.find((variant) => variant.id === id)?.motion);
+  P.anyMotion = P.variants.some((variant) => variant.motion);
 
   P.readState = (search) => {
     const params = new URLSearchParams(search);
@@ -176,8 +180,8 @@ window.PROTO = {
     if (fire) return { fire: fire.id };
     if (key === "p" && ids(P.pages).length > 1) return { set: { page: cycle(ids(P.pages), state.page, 1) } };
     if (key === "d" && (P.themes ?? []).length > 1) return { set: { theme: cycle(P.themes, state.theme, 1) } };
-    if (key === "m" && P.motion) return { set: { motion: state.motion === "reduce" ? "full" : "reduce" } };
-    if (key === "r" && P.motion) return { replay: true };
+    if (key === "m" && P.anyMotion) return { set: { motion: state.motion === "reduce" ? "full" : "reduce" } };
+    if (key === "r" && P.hasMotion(state.v)) return { replay: true };
     return null;
   };
 })();
@@ -226,8 +230,8 @@ window.PROTO = {
     .chip .notice { padding: 6px 12px; border-radius: 16px; font-size: 13px; }
     /* Harness: hidden variants and pages stay hidden whatever their display. */
     [data-proto-variant][hidden], [data-proto-page][hidden] { display: none !important; }
-    /* Motion runs only at full motion, whether the reviewer or the OS reduced it. */
-    :root[data-motion="full"] .notice { animation: rise 220ms ease-out; }
+    /* Only the variants marked motion in proto.js animate, and only at full motion. */
+    :root[data-motion="full"] :is(.card, .chip) .notice { animation: rise 220ms ease-out; }
     @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
   </style>
   <script src="proto.js"></script>
@@ -250,8 +254,8 @@ window.PROTO = {
       <p>3 items, shipped Nov 28 to 12 Harbour Road.</p>
     </section>
   </main>
-  <div class="notices card" data-proto-variant="card" data-proto-motion role="status" hidden></div>
-  <div class="notices chip" data-proto-variant="chip" data-proto-motion role="status" hidden></div>
+  <div class="notices card" data-proto-variant="card" role="status" hidden></div>
+  <div class="notices chip" data-proto-variant="chip" role="status" hidden></div>
 
   <script>
     // Prototype behavior: render a fired state into every variant so switching keeps the same data.
@@ -311,7 +315,7 @@ window.PROTO = {
 
       function replay() {
         const variant = document.querySelector(`[data-proto-variant="${state.v}"]`);
-        if (!variant) return;
+        if (!variant || !P.hasMotion(state.v)) return;
         // Re-insert children so CSS entrance animations run again.
         variant.replaceChildren(...variant.children);
         variant.dispatchEvent(new CustomEvent("variant:replay"));
@@ -372,6 +376,7 @@ window.PROTO = {
       gap: 8px; min-height: 32px; padding: 4px 10px; border-radius: 7px; background: #2b2c30; color: #e6e6e8;
       cursor: pointer; }
     button:hover { background: #36373c; }
+    button[hidden] { display: none; }
     button[aria-pressed="true"] { background: #f2f2f3; color: #151618; }
     button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
     button small { display: block; opacity: 0.7; font-size: 11.5px; }
@@ -434,12 +439,14 @@ window.PROTO = {
         button(pg.label, "", () => choose("page", pg.id), () => state.page === pg.id)), P.pages.length === 2, "P");
       if ((P.themes ?? []).length > 1) section("Theme", P.themes.map((t) =>
         button(t[0].toUpperCase() + t.slice(1), "", () => choose("theme", t), () => state.theme === t)), true, "D");
-      if (P.motion) {
+      // Replay shows only while the current variant has motion.
+      const replay = button("Replay", "R", () => send({ replay: true }));
+      if (P.anyMotion) {
         section("Motion", [
           button("Full", "", () => choose("motion", "full"), () => state.motion === "full"),
           button("Reduced", "", () => choose("motion", "reduce"), () => state.motion === "reduce"),
         ], true, "M");
-        panel.lastElementChild.append(button("Replay", "R", () => send({ replay: true })));
+        panel.lastElementChild.append(replay);
       }
       const standalone = document.createElement("p");
       standalone.innerHTML = 'Open <a target="_blank">app.html</a> alone at any size; it takes the same shortcuts.';
@@ -463,6 +470,7 @@ window.PROTO = {
 
       function paint() {
         for (const [el, pressed] of pressable) el.setAttribute("aria-pressed", String(pressed()));
+        replay.hidden = !P.hasMotion(state.v);
         standalone.querySelector("a").href = `app.html${P.query(state)}`;
         try { history.replaceState(history.state, "", P.query(state)); } catch { /* Controls still work. */ }
       }
