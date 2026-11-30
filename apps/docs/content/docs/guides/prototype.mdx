@@ -54,7 +54,8 @@ prototype.
 Show me three distinct directions for the notification preferences section only.
 Name each direction and the axis it explores before building. Keep the settings
 page around them identical, give every variant the same care, and let me switch
-between them full size. Finish with a tradeoff table without picking a favorite.
+between them on phone and desktop. Finish with a tradeoff table without picking
+a favorite.
 ```
 
 A broad brief is narrowed to the decision with the most leverage, with other surfaces offered as
@@ -63,10 +64,19 @@ axis such as layout, information hierarchy, density, interaction model, personal
 Variants that differ only in accent color count as one direction, so a set can shrink when two
 converge.
 
-Each variant appears full size, one at a time, in the same realistic context. A small neutral picker
-switches between them: press `1` to `N` or the left and right arrow keys, and `R` to replay motion
-when any variant has it. The address keeps `?v=N`, so a reload or shared link reopens the same
-variant. The picker and variants live in the artifact workspace; nothing is added to your project.
+You review the variants on a review page. A neutral control sidebar on the left switches the
+direction, fires the states that matter for the surface, and switches the page, theme, and motion
+when those apply. Next to it, the same variant appears in a 390 × 844 phone frame and a 1280 × 800
+desktop frame scaled to fit, with the scale in its caption. Every control applies to both frames at
+once. Different variants never appear side by side; you see one at a time at two sizes. Other sizes,
+such as a tablet or a single desktop frame, are used when your project targets them.
+
+Every button shows its shortcut: `1` to `N` or the left and right arrow keys switch variants, a
+letter fires each state, `P`, `D`, and `M` step through pages, themes, and reduced motion, and `R`
+replays motion when any variant has it. The page inside the frames also opens on its own at any size,
+with the same shortcuts and URL parameters such as `?v=card&theme=dark`, so a reload or shared link
+reopens the same view. Use it to judge scale, density, and motion at full size. The review page and
+variants live in the artifact workspace; nothing is added to your project.
 
 Every variant is exercised on its own before you review it. The tradeoff table lists each variant,
 its axis, when it is the right choice, and its cost. Select one to refine in place, or ask for a riff:

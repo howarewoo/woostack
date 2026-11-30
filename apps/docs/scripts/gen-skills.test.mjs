@@ -230,7 +230,7 @@ test("prototype validates without sibling skills and renders its bundled referen
   const rendered = rewriteLinks(neutralizeTags(stripTitleHeading(body, fm.name)), name);
   const page = renderPage(name, fm, rendered);
   assert.ok(page.startsWith(`---\ntitle: ${name}\n`));
-  for (const reference of ["prototype-quality.md", "brand-foundations.md"]) {
+  for (const reference of ["prototype-quality.md", "brand-foundations.md", "review-page.md"]) {
     assert.ok(page.includes(`/skills/${name}/references/${reference}`));
   }
 });

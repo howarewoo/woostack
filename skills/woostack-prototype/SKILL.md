@@ -135,17 +135,21 @@ prototype.
 3. **Hold every variant to the same bar.** Each must stand on its own as a defensible answer with
    realistic content, working interactions, relevant states, accessible behavior, and reduced motion.
    Never build a weak variant to flatter another.
-4. **Show one at a time.** Read [variant picker](references/variant-picker.md) before building the
-   comparison. Present each variant full size in realistic context, switched by neutral picker
-   chrome. Variants, the picker, and checkpoints stay in the artifact workspace; never add prototype
-   routes or files to the target project.
+4. **Show one at a time.** Read [review page](references/review-page.md) before building the
+   comparison. Present one variant at a time in realistic context, in a phone frame and a scaled
+   desktop frame driven together by a neutral control sidebar, with a standalone page for full-size
+   checks. Never show different variants side by side as thumbnails. Variants, the review page, and
+   checkpoints stay in the artifact workspace; never add prototype routes or files to the target
+   project.
 5. **Verify each variant.** Flip through every variant and inspect it as in
    [Prototype and refine](#prototype-and-refine): clean console, working interactions and states, and
    selective screenshots where browser tools are available. Evidence from one variant does not cover
-   another.
+   another; check each variant in every frame, in each theme, and with reduced motion where they
+   apply.
 6. **Report tradeoffs without leading.** Present a short table with the columns `Variant`, `Axis`,
    `When it's the right choice`, and `Its cost`, giving each variant the same depth. Do not pre-pick a
-   favorite. State where to open the comparison and its keyboard shortcuts.
+   favorite. State where to open the review page and the standalone page, and their keyboard
+   shortcuts.
 7. **Select or riff.** The user may select one variant to refine in place, or ask for a riff: a
    focused new round around a favored variant on newly named axes. Before a riff, checkpoint the
    current set so it stays recoverable and its links keep their meaning. Selecting a variant makes
