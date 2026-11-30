@@ -1,4 +1,11 @@
 {
   "title": "Roles",
-  "pages": ["../steward", "../engineer", "../reviewer", "../gatekeeper", "../sentinel"]
+  "pages": [
+    "../steward",
+    "../engineer",
+    "../reviewer",
+    "../gatekeeper",
+    "../sentinel",
+    "../observer"
+  ]
 }
