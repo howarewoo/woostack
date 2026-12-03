@@ -90,8 +90,9 @@ an equivalent generator works too. The package's build generates:
 
 Generated files start with a "do not edit" header. Change the JSON and rebuild instead. Commit
 the generated files, and have CI run the token build and fail when it changes them, for example
-with `git diff --exit-code packages/tokens/dist`. Component styles refer to the generated tokens,
-such as `var(--space-2)` in CSS, and never repeat raw values.
+with `test -z "$(git status --porcelain packages/tokens/dist)"`. Unlike `git diff --exit-code`,
+it also catches a new output file that was never committed. Component styles refer to the
+generated tokens, such as `var(--space-2)` in CSS, and never repeat raw values.
 
 A minimal source, with primitives in one file and each mode in its own:
 
@@ -257,9 +258,12 @@ React Native styles are TypeScript, so Oxlint checks them. It has no built-in ru
 values, but its [JS plugins](https://oxc.rs/docs/guide/usage/linter/js-plugins.html), which are
 in alpha, load ESLint plugins. `no-color-literals` from
 [`eslint-plugin-react-native`](https://www.npmjs.com/package/eslint-plugin-react-native) fails on
-raw colors in styles. No published rule covers raw sizes, so add a small local plugin rule that
-reports number and color literals inside `StyleSheet.create`, except `0`. Both then accept only
-values from the generated theme, such as `theme.space[2]`.
+raw colors in styles. No published rule covers raw sizes, so add a small local plugin rule for
+the same properties as the Stylelint list. Inside `StyleSheet.create`, it reports literal values
+for color properties, margin, padding and gaps, `fontSize`, `lineHeight`, radii, shadows, and
+`zIndex`, except `0` and `transparent`. Properties without tokens, such as `flex: 1`,
+`opacity: 0.5`, or `aspectRatio: 1`, still pass. Token properties then accept only values from
+the generated theme, such as `theme.space[2]`.
 
 ## Application boundaries and rendering
 
