@@ -35,7 +35,7 @@ certified compatibility matrix.
 | API | Hono, oRPC, Zod | Handles HTTP requests, procedures, and runtime input validation. |
 | Database | Neon PostgreSQL, Drizzle ORM, Drizzle Kit, pg | Stores application data; Drizzle Kit owns migrations. Hyperdrive pools Workers connections. |
 | Authentication | Managed Neon Auth | Provides managed authentication; the API still verifies sessions and enforces authorization. |
-| Web UI | Tailwind CSS, shadcn/ui with Base UI primitives | Supplies styles and reusable web controls. |
+| Web UI | Base UI primitives, plain CSS (CSS modules or stylesheets), shared design tokens | Supplies accessible web controls styled only through [design tokens](#styling-and-design-tokens). |
 | Documentation | Fumadocs with Astro | Adds documentation layouts, MDX content, and static search to the public site. |
 | Deployment | Cloudflare Workers, Wrangler, GitHub Actions | Releases public assets, app assets, and the API as one unit per environment. |
 
@@ -56,11 +56,70 @@ Supporting tools depend on what the product needs:
 | App and component tests | Vitest, React Testing Library with a DOM environment |
 | Critical browser journeys | Playwright |
 | Standalone Node script tests | Native Node.js test runner and tsx, without duplicating Vitest suites |
-| Linting and formatting | Oxlint, @shadcn/lint, Oxfmt |
+| Linting and formatting | Oxlint, Oxfmt; Stylelint with a [token-only rule](#styling-and-design-tokens) for CSS files |
 | Local infrastructure | Docker Compose, PostgreSQL, a local HTTPS Better Auth fixture, Wrangler |
 
 A local auth fixture supports development without proving managed-auth integration. Trusted
 preview checks cover the production provider, callbacks, and cookie behavior.
+
+## Styling and design tokens
+
+[Base UI](https://base-ui.com/react/overview/quick-start) supplies unstyled, accessible controls.
+Style them with plain CSS: CSS modules or ordinary stylesheets that read shared design tokens.
+
+Keep every color, spacing step, font size, line height, radius, shadow, and z-index in one token
+file as CSS custom properties, such as `--color-text` or `--space-2`. Component styles refer to
+those tokens with `var(--…)` and never repeat raw values.
+
+A utility framework's fixed scale stops styles from drifting to arbitrary values like `13px` or
+`#3a3a3c`, which AI-written styles tend toward. Plain CSS has no such scale, so a lint rule
+enforces the tokens instead. Oxlint doesn't lint CSS, so run Stylelint with
+[`stylelint-declaration-strict-value`](https://www.npmjs.com/package/stylelint-declaration-strict-value)
+in CI next to Oxlint. It fails on raw values for the token properties and accepts only `var(--…)`
+and the listed keywords. A minimal `.stylelintrc.json`:
+
+```json
+{
+  "plugins": ["stylelint-declaration-strict-value"],
+  "rules": {
+    "scale-unlimited/declaration-strict-value": [
+      [
+        "/color$/",
+        "fill",
+        "stroke",
+        "/^(margin|padding)/",
+        "/gap$/",
+        "font",
+        "font-size",
+        "line-height",
+        "/radius$/",
+        "box-shadow",
+        "z-index"
+      ],
+      {
+        "expandShorthand": true,
+        "ignoreFunctions": false,
+        "ignoreValues": ["inherit", "transparent", "currentColor", "0", "none"]
+      }
+    ]
+  }
+}
+```
+
+The list covers colors, `fill` and `stroke`, margin, padding and gaps, fonts and line heights,
+radii, shadows, and z-index. `expandShorthand: true` also checks the matching parts of shorthands
+such as `background`, `border`, `outline`, and `font`, so `border: 1px solid #000` fails while
+`border: var(--border-width) solid var(--color-border)` passes. `ignoreFunctions: false` rejects
+raw functions such as `rgb()` and `calc()`; define a token for any computed value. The rule doesn't check custom property definitions, so the token file
+can hold the raw values.
+
+```css
+/* Valid */
+.button { padding: var(--space-2) var(--space-3); }
+
+/* Invalid: raw font size */
+.button { font-size: 13px; }
+```
 
 ## Application boundaries and rendering
 
@@ -161,7 +220,7 @@ inside the native shell while high-value workflows move to native controls.
 | Boundary | What can be reused | What remains separate |
 | --- | --- | --- |
 | Shared source | Business logic, types, validation, API contracts, translation catalogs | Platform initialization and device integrations |
-| DOM component | Browser UI, CSS, and shadcn/ui controls, marked with `'use dom'` | Runs in a WebView, not as native controls; native views cannot nest inside it |
+| DOM component | Browser UI, CSS, and web controls, marked with `'use dom'` | Runs in a WebView, not as native controls; native views cannot nest inside it |
 | Native-to-DOM connection | Serializable props and asynchronous native actions | React context, global state, and query caches are not automatically shared across runtimes |
 
 Expo CLI and Metro bundle reused source; an unchanged Vite build is not the input. DOM components

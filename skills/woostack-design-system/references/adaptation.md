@@ -6,7 +6,7 @@ Woostack configuration, hosted registry or Git Stacks installation is necessary.
 
 This skill ships no starter tree, component source, or frozen inventory. A catalog is never
 copied or generated from embedded assets: its source is created in the target repository from
-inspection, compatible reuse, and current upstream shadcn sourcing. Reusing or reproducing the
+inspection, compatible reuse, and current upstream Base UI sourcing. Reusing or reproducing the
 catalog of a previous target as a substitute scaffold is prohibited; prior summaries or
 transcripts are not component inputs.
 
@@ -58,38 +58,43 @@ edit this record and the catalog source later without this skill.
 
 ## Source from current upstream
 
-3. For each newly needed control or example, source from the current upstream at creation time.
-   Where the target (or the newly created catalog unit) has shadcn configuration, prefer the
-   current Base UI-backed shadcn CLI over the live component pages and registry (see below).
-   Elsewhere, fetch the current registry item or adapt the current component documentation
-   example. Never source from a pinned/cached copy, a checked-in mirror, a Woostack checkout, Git
-   Stacks, or source embedded in this skill, nor run CLI initialization over custom setup or use
-   overwrite flags on existing UI.
+3. For each newly needed control or example, source from the current upstream
+   [Base UI documentation](https://base-ui.com/react/overview/quick-start) at creation time and
+   adapt its component example. Style it with plain CSS (CSS modules or the target's stylesheet
+   convention) that reads the target's tokens. Never source from a pinned/cached copy, a
+   checked-in mirror, a Woostack checkout, Git Stacks, or source embedded in this skill, nor run
+   generator initialization over custom setup or use overwrite flags on existing UI. A target
+   already on shadcn/ui or Tailwind keeps them: reuse its compatible controls and do not migrate
+   them; only newly needed controls follow this default.
 4. Adapt sourced examples to the target's real public APIs, including state and composition
    differences; describe project adaptations as owned catalog callers, not upstream defaults.
    Record provenance in the coverage record. Sourced upstream items keep their upstream license
    terms: preserve the applicable copyright/permission notices at ingestion — a catalog-level
    notice entry or per-file header, whichever the target's convention dictates — and list
    it in the coverage record; a provenance URL or revision is not a license notice. Maintenance
-   additions travel with the same notice preservation. Sourcing may need registry/CLI network
-   access during creation; the finished catalog must run without that access, Woostack, or Git
-   Stacks.
+   additions travel with the same notice preservation. Sourcing may need docs and package-registry
+   network access during creation; the finished catalog must run without that access, Woostack,
+   or Git Stacks.
+5. New and repaired styles use only the target's tokens (CSS custom properties or its existing
+   token convention), never raw colors, spacing, font sizes, line heights, radii, shadows or
+   z-indexes. When a needed token is missing, report it as a gap rather than inventing a raw
+   value. Do not add a token lint rule or its dependencies unless the requester asks.
 
 ## Build only the necessary catalog layer
 
-5. Use the selected tool's navigation, search, links and preview controls instead of building
+6. Use the selected tool's navigation, search, links and preview controls instead of building
    a custom catalog shell. For Storybook, use its supported
    [configuration](https://storybook.js.org/docs/configure), repository-owned stories, and only
    the required providers and addons. Import real public components; reuse existing specimens as
    story fixtures rather than copying their implementation. Remove unrelated starter demos.
    Do not add a custom generator, wrapper framework, or redundant component registry.
-6. Apply project tokens, typography, themes, focus and motion to specimens through real stylesheets
+7. Apply project tokens, typography, themes, focus and motion to specimens through real stylesheets
    and providers. Keep Storybook's manager UI native; it need not imitate the product. Necessary
-   custom chrome follows [compatibility](compatibility.md). Without project rules, retain the
-   neutral shadcn Base UI baseline. Stories are executable specimens, not a separate documentation
-   project: do not add Autodocs, MDX usage manuals, source/code panels, or copy controls. Cover
+   custom chrome follows [compatibility](compatibility.md). Without project rules, retain a
+   neutral Base UI baseline with plain CSS. Stories are executable specimens, not a separate
+   documentation project: do not add Autodocs, MDX usage manuals, source/code panels, or copy controls. Cover
    meaningful variants and states, not every possible prop combination; preserve declared coverage.
-7. Materialize selected dependency versions and the target package manager's lockfile under
+8. Materialize selected dependency versions and the target package manager's lockfile under
    [dependency resolution, ownership and integrity](patterns.md#6-dependencies-resolution-ownership-and-integrity).
    An isolated catalog unit's own manifest owns React and UI runtime dependencies, not the
    product manifest. Follow the
@@ -97,7 +102,7 @@ edit this record and the catalog source later without this skill.
    support is not permission to change the product's framework or component APIs. Chromatic,
    hosted visual testing and MCP are optional, not prerequisites for a local or static catalog;
    do not configure external services without a request.
-8. Record the target's native development, build and verification commands (adapt names only
+9. Record the target's native development, build and verification commands (adapt names only
    where native conventions require it), then exercise the actual resulting commands. Explain
    ownership: the target edits catalog source without Woostack, Git Stacks, or remote component
    documentation at runtime. Complete and verify every required live specimen/state and the real

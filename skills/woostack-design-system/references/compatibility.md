@@ -1,6 +1,6 @@
 # Compatibility and preservation
 
-React, shadcn provenance, similar filenames and screenshots are not compatibility evidence.
+React, upstream provenance, similar filenames and screenshots are not compatibility evidence.
 Inspect the public contract and a real consumer before choosing reuse. Follow the bundled
 [placement and API guidance](patterns.md), not a new framework
 migration workflow.
@@ -27,16 +27,17 @@ do not rebuild its navigation or search with project controls merely to satisfy 
    any necessary custom chrome. Adapt callers to the project's props and composition. Remove
    obsolete task-owned generated controls and imports; do not leave a second Button, Input or
    overlay merely because its API is familiar.
-   Describe project API adaptations as owned examples, not upstream shadcn defaults.
+   Describe project API adaptations as owned examples, not upstream defaults. A target already
+   on shadcn/ui or Tailwind keeps them; reuse its compatible controls without migrating them.
 2. **Partially compatible UI:** reuse supported controls and create only genuinely missing controls
-   within the repository's UI owner using the current Base UI-backed shadcn CLI. Assess each component,
-   not the library as a whole. Never run CLI initialization over custom setup or use overwrite flags
-   on existing components. If a required composition cannot be implemented without changing a
+   within the repository's UI owner from the current Base UI docs, styled with plain CSS and the
+   target's tokens only. Assess each component, not the library as a whole. Never run generator
+   initialization over custom setup or use overwrite flags on existing components. If a required composition cannot be implemented without changing a
    published component contract, report that boundary rather than silently changing the API or
    duplicating the control.
 3. **Framework boundary:** prefer a supported native Storybook integration when it can render the
    project's real public controls; a non-React product alone does not require a React replica.
-   Tooling support does not make React/shadcn controls compatible with another framework. When
+   Tooling support does not make React controls compatible with another framework. When
    the required controls cannot run natively, put the React catalog in its own unit and manifest.
    Keep product source, framework and runtime dependencies unchanged; label catalog-only examples
    accurately. Do not import framework-specific private components into React or claim replicas
