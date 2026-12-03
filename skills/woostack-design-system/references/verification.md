@@ -23,13 +23,15 @@ fixtures for focused interaction/accessibility checks where supported; avoid dup
 across test layers or an exhaustive screenshot matrix as a default requirement.
 
 Before claiming recreation, observe the actual current-upstream sourcing of missing controls —
-the Base UI-backed shadcn CLI, live registry item, or adapted current component documentation
-example — or real compatible project imports for reused controls. Check that sourced items
+an adapted current Base UI documentation example — or real compatible project imports for
+reused controls. Check that sourced items
 retain their applicable upstream license/copyright notices (catalog notice entry or file
 headers, per the coverage record); a missing notice is a failed source-ingestion check.
-Embedded, mirrored, or test-only source is not recreation. Confirm no CLI overwrite or product
-API migration. Creation
-needs registry/CLI network access when controls are missing; report its absence as an
+Embedded, mirrored, or test-only source is not recreation. Confirm no overwrite of existing UI
+and no product API or styling migration. Check that new and repaired styles use only the target's
+tokens: run the target's token-only style lint when it has one, and otherwise report raw style
+values as gaps without adding the lint rule. Creation
+needs docs and package-registry network access when controls are missing; report its absence as an
 unverified prerequisite rather than filling missing imports with mocks. Runtime must remain
 independent of that access, Woostack, Git Stacks and remote component documentation.
 

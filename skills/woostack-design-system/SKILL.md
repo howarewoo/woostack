@@ -7,10 +7,11 @@ description: Use when asked to create a project-adapted design system and compon
 
 Create a working, project-owned component catalog by inspecting the target repository for
 compatible controls, catalogs, and design rules, and by sourcing newly needed components from the
-current upstream [shadcn component documentation](https://ui.shadcn.com/docs/components). This
+current upstream [Base UI documentation](https://base-ui.com/react/overview/quick-start), styled
+with plain CSS and the target's tokens. This
 skill ships no templates, component sources, or frozen coverage inventory: the catalog frame,
 specimens, coverage record, and provenance are created in the target, and every newly needed
-control comes from the live docs and registry at creation time, never from embedded assets. Build an
+control comes from the live docs at creation time, never from embedded assets. Build an
 internal visual catalog showing component variants, states, and interactions; treat component and
 preview source as the implementation reference, and do not generate code snippets, copy controls,
 or separate usage-example documentation. This command owns component-system creation;
@@ -55,7 +56,7 @@ copied workspace path.
 
 Stories or other live specimens import real project components, tokens and providers. Adapt
 catalog callers to public APIs, not components to the catalog. Use a supported native framework
-integration where it can render the required controls; isolate an incompatible React/shadcn
+integration where it can render the required controls; isolate an incompatible React
 catalog rather than changing the product's framework, runtime dependencies or behavior.
 
 If a catalog exists and maintenance was not requested, stop before installation or generation.
@@ -74,13 +75,15 @@ but are not requester agreement to narrowing; honor an explicit full-coverage re
 one focused scope question only when the request and evidence leave a material choice
 unresolved. When scope is determined, disclose it and proceed within authorization without a
 questionnaire or approval gate. Record the declared coverage, source provenance, extensions and
-gaps in a coverage record the target owns. Without design rules, use the neutral shadcn Base UI baseline,
-not Git Stacks branding or Quiet Workbench styling. Source newly needed controls and examples
-from the current upstream docs/registry — via the current Base UI-backed shadcn CLI where it fits
-the target configuration — adapting them to real project APIs; never CLI-overwrite existing UI
-or initialize over custom setup. Compatible existing primitives are reused, not migrated.
-Creation may need registry/CLI network access; the resulting catalog has no remote-source
-requirement at runtime. Resolve only newly selected dependencies from authoritative registries
+gaps in a coverage record the target owns. Without design rules, use a neutral Base UI baseline
+with plain CSS, not Git Stacks branding or Quiet Workbench styling. Source newly needed controls
+and examples from the current upstream Base UI docs, style them with plain CSS and the target's
+tokens, and adapt them to real project APIs; never overwrite existing UI or initialize over
+custom setup. New and repaired styles use only the target's tokens, never raw values; the skill
+never adds a token lint rule on its own initiative. Compatible existing primitives are reused,
+not migrated: a target already on shadcn/ui or Tailwind keeps them. Creation may need docs and
+package-registry network access; the resulting catalog has no remote-source requirement at
+runtime. Resolve only newly selected dependencies from authoritative registries
 under the bundled
 [dependency guidance](references/patterns.md#6-dependencies-resolution-ownership-and-integrity).
 
@@ -96,8 +99,9 @@ catalog tooling, regenerate the catalog, or upgrade unrelated dependencies.
 Use [verification](references/verification.md) and the target's native commands. Verify real
 imports, the declared coverage, live specimens, and actual browser behavior; a
 placeholder catalog, extracted source without live specimens, typecheck alone, or site
-packaging check is not recreation. Leave no mock controls, dead specimens or unsupported
-"complete" claims.
+packaging check is not recreation. Run the target's token-only style lint when it has one;
+otherwise report raw style values in new or repaired styles as gaps. Leave no mock controls,
+dead specimens or unsupported "complete" claims.
 
 Report catalog placement and commands, declared coverage with gaps, source provenance for reused
 and newly created controls, retained upstream notices, design adaptations, preserved
