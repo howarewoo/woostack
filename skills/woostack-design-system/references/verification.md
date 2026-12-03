@@ -30,7 +30,10 @@ headers, per the coverage record); a missing notice is a failed source-ingestion
 Embedded, mirrored, or test-only source is not recreation. Confirm no overwrite of existing UI
 and no product API or styling migration. Check that new and repaired styles use only the target's
 tokens: run the target's token-only style lint when it has one, and otherwise report raw style
-values as gaps without adding the lint rule. Creation
+values as gaps without adding the lint rule. When the target has a JSON token source, check that
+styles use its generated outputs, that the source and generated files are unchanged, and that
+missing tokens appear as gaps; run the target's own token staleness check when it has one. A
+target without a token source keeps its existing convention, with no JSON migration. Creation
 needs docs and package-registry network access when controls are missing; report its absence as an
 unverified prerequisite rather than filling missing imports with mocks. Runtime must remain
 independent of that access, Woostack, Git Stacks and remote component documentation.

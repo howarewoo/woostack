@@ -13,7 +13,7 @@ For each control needed by a specimen or catalog chrome, record:
 | Public import | Exported module/package, aliases, package exports, supported client/server boundary; no private product source imports |
 | Props and events | Required props, variants, controlled/uncontrolled state, event signatures, disabled/loading semantics, ref support |
 | Composition | Trigger/content ownership, portals/providers, render/slot/child contracts, nested controls, focus and dismissal behavior |
-| Styling | Token names and values, theme selector, CSS order, utility generation/content discovery, fonts, icons and responsive rules |
+| Styling | Token source (a JSON source and its build, or CSS/theme files) and generated outputs, token names and values, theme selector, CSS order, utility generation/content discovery, fonts, icons and responsive rules |
 | Dependencies | Installed versions, peer ranges, supported runtime, workspace resolution and lockfile; dependencies needed by imported shared code |
 | Consumer evidence | At least one real use of the public API and applicable tests; source declarations alone do not prove interaction behavior |
 
@@ -56,8 +56,9 @@ formatting, code generation, snapshot update or browser action that persists pro
 
 For explicit maintenance, identify exact affected owners and callers before editing. Preserve
 custom labels, variants, state examples, navigation IDs, token values, theme conventions and design
-rules outside the authorized change. A mismatch against the catalog's recorded provenance or agreed coverage is evidence of drift,
-not permission to replace owned source. Report incompatible requests with the public API or design
+rules outside the authorized change. Token sources and their generated files are outside catalog
+maintenance: report a missing token as a gap instead of editing either. A mismatch against the
+catalog's recorded provenance or agreed coverage is evidence of drift, not permission to replace owned source. Report incompatible requests with the public API or design
 constraint and the smallest viable scoped options. Do not hide conflicts by copying another control,
 renaming the old one, suppressing type errors, or dropping required specimens.
 

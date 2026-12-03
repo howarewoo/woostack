@@ -42,7 +42,8 @@ mutate Projects or migrate product UI automatically.
 ## Inspect and choose placement
 
 Read repository instructions, design rules, manifests, lockfiles, public UI exports and their
-callers, styles/tokens, existing catalogs and verification commands. Preserve unrelated work.
+callers, styles/tokens (including any JSON token source and its generated outputs), existing
+catalogs and verification commands. Preserve unrelated work.
 Use bundled [implementation patterns](references/patterns.md)
 and [testing guidance](references/tdd.md); reading these invokes no
 other workflow and authorizes no implementation.
@@ -80,7 +81,12 @@ with plain CSS, not Git Stacks branding or Quiet Workbench styling. Source newly
 and examples from the current upstream Base UI docs, style them with plain CSS and the target's
 tokens, and adapt them to real project APIs; never overwrite existing UI or initialize over
 custom setup. New and repaired styles use only the target's tokens, never raw values; the skill
-never adds a token lint rule on its own initiative. Compatible existing primitives are reused,
+never adds a token lint rule on its own initiative. When the target has a JSON token source (for
+example W3C Design Tokens JSON that a build turns into CSS variables or a theme), styles use its
+generated outputs; a missing token is reported as a gap, never added as a raw value and never
+written into generated files. Without a token source, use the target's existing token
+convention; never migrate a target's tokens to JSON without an explicit request. The skill ships
+no token source, generator or build configuration. Compatible existing primitives are reused,
 not migrated: a target already on shadcn/ui or Tailwind keeps them. Creation may need docs and
 package-registry network access; the resulting catalog has no remote-source requirement at
 runtime. Resolve only newly selected dependencies from authoritative registries
@@ -100,8 +106,8 @@ Use [verification](references/verification.md) and the target's native commands.
 imports, the declared coverage, live specimens, and actual browser behavior; a
 placeholder catalog, extracted source without live specimens, typecheck alone, or site
 packaging check is not recreation. Run the target's token-only style lint when it has one;
-otherwise report raw style values in new or repaired styles as gaps. Leave no mock controls,
-dead specimens or unsupported "complete" claims.
+otherwise report raw style values in new or repaired styles as gaps. Confirm generated token
+files are unchanged. Leave no mock controls, dead specimens or unsupported "complete" claims.
 
 Report catalog placement and commands, declared coverage with gaps, source provenance for reused
 and newly created controls, retained upstream notices, design adaptations, preserved

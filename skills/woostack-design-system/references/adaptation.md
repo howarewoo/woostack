@@ -75,10 +75,17 @@ edit this record and the catalog source later without this skill.
    additions travel with the same notice preservation. Sourcing may need docs and package-registry
    network access during creation; the finished catalog must run without that access, Woostack,
    or Git Stacks.
-5. New and repaired styles use only the target's tokens (CSS custom properties or its existing
-   token convention), never raw colors, spacing, font sizes, line heights, radii, shadows or
-   z-indexes. When a needed token is missing, report it as a gap rather than inventing a raw
-   value. Do not add a token lint rule or its dependencies unless the requester asks.
+5. New and repaired styles use only the target's tokens, never raw colors, spacing, font sizes,
+   line heights, radii, shadows or z-indexes. When the target keeps tokens in a JSON source (for
+   example the W3C Design Tokens format) that a build turns into CSS variables, a TypeScript
+   export or a native theme, use those generated outputs, such as `var(--space-2)` in CSS. The
+   generated files are build output: never edit them, and never add a token to the JSON source
+   on the catalog's behalf. When the target has no token source, use its existing convention
+   (CSS custom properties, a theme object or another established form). Never migrate a
+   target's tokens to JSON, add a token build, or change token values without an explicit
+   request. When a needed token is missing, record it as a gap in the coverage record rather
+   than inventing a raw value. Do not add a token lint rule or its dependencies unless the
+   requester asks.
 
 ## Build only the necessary catalog layer
 
