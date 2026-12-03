@@ -35,7 +35,7 @@ certified compatibility matrix.
 | API | Hono, oRPC, Zod | Handles HTTP requests, procedures, and runtime input validation. |
 | Database | Neon PostgreSQL, Drizzle ORM, Drizzle Kit, pg | Stores application data; Drizzle Kit owns migrations. Hyperdrive pools Workers connections. |
 | Authentication | Managed Neon Auth | Provides managed authentication; the API still verifies sessions and enforces authorization. |
-| Web UI | Base UI primitives, plain CSS (CSS modules or stylesheets), shared design tokens | Supplies accessible web controls styled only through [design tokens](#styling-and-design-tokens). |
+| Web UI | Base UI primitives, plain CSS (CSS modules or stylesheets), JSON design tokens | Supplies accessible web controls styled only through CSS variables generated from [design tokens](#styling-and-design-tokens). |
 | Documentation | Fumadocs with Astro | Adds documentation layouts, MDX content, and static search to the public site. |
 | Deployment | Cloudflare Workers, Wrangler, GitHub Actions | Releases public assets, app assets, and the API as one unit per environment. |
 
@@ -45,6 +45,7 @@ Supporting tools depend on what the product needs:
 | --- | --- |
 | Native mobile | React Native, Expo, Expo Router; DOM components for selected web screens |
 | Desktop apps | [Tauri](#desktop-apps) with React/Vite |
+| Design token builds | [Style Dictionary](#one-json-token-source) |
 | Component catalog | Storybook with React/Vite |
 | UI utilities | Recharts, date-fns, Embla Carousel, or React Day Picker where needed |
 | Translated application UI | i18next and react-i18next |
@@ -56,7 +57,7 @@ Supporting tools depend on what the product needs:
 | App and component tests | Vitest, React Testing Library with a DOM environment |
 | Critical browser journeys | Playwright |
 | Standalone Node script tests | Native Node.js test runner and tsx, without duplicating Vitest suites |
-| Linting and formatting | Oxlint, Oxfmt; Stylelint with a [token-only rule](#styling-and-design-tokens) for CSS files |
+| Linting and formatting | Oxlint, Oxfmt; [token-only rules](#lint-every-consumer) in Stylelint for CSS and in Oxlint for React Native styles |
 | Local infrastructure | Docker Compose, PostgreSQL, a local HTTPS Better Auth fixture, Wrangler |
 
 A local auth fixture supports development without proving managed-auth integration. Trusted
@@ -67,13 +68,145 @@ preview checks cover the production provider, callbacks, and cookie behavior.
 [Base UI](https://base-ui.com/react/overview/quick-start) supplies unstyled, accessible controls.
 Style them with plain CSS: CSS modules or ordinary stylesheets that read shared design tokens.
 
-Keep every color, spacing step, font size, line height, radius, shadow, and z-index in one token
-file as CSS custom properties, such as `--color-text` or `--space-2`. Component styles refer to
-those tokens with `var(--…)` and never repeat raw values.
+### One JSON token source
+
+Keep every color, spacing step, font size, line height, radius, shadow, and z-index in a
+`packages/tokens` workspace package, as JSON in the
+[Design Tokens Community Group format](https://www.designtokens.org/). Each token has a `$value`
+and a `$type`, and can refer to another token with an alias such as `{color.amber.500}`. Light,
+dark, and other modes such as high contrast are explicit sets of tokens in that source.
+
+CSS can't be read by React Native, native Swift or Kotlin code, or a design tool. JSON can, so
+one build turns the source into each platform's format. Changing a value once updates every
+platform, and adding a framework or language means adding an output, not rewriting the design
+system. [Style Dictionary](https://styledictionary.com/) reads this format from version 4 on;
+an equivalent generator works too. The package's build generates:
+
+- CSS custom properties for the web, such as `--color-text` or `--space-2`.
+- A typed TypeScript export for JavaScript consumers.
+- A React Native theme, with pixel lengths as numbers and colors React Native parses, when the
+  project has a native app.
+- Swift, Kotlin, or design-tool outputs only when a project needs them.
+
+Generated files start with a "do not edit" header. Change the JSON and rebuild instead. Commit
+the generated files, and have CI run the token build and fail when it changes them, for example
+with `test -z "$(git status --porcelain packages/tokens/dist)"`. Unlike `git diff --exit-code`,
+it also catches a new output file that was never committed. Component styles refer to the
+generated tokens, such as `var(--space-2)` in CSS, and never repeat raw values.
+
+A minimal source, with primitives in one file and each mode in its own:
+
+```jsonc
+// packages/tokens/tokens/base.tokens.json
+{
+  "color": {
+    "$type": "color",
+    "amber": { "500": { "$value": "#f59e0b" } },
+    "neutral": { "0": { "$value": "#ffffff" }, "900": { "$value": "#18181b" } }
+  },
+  "space": {
+    "$type": "dimension",
+    "2": { "$value": { "value": 8, "unit": "px" } }
+  }
+}
+
+// packages/tokens/tokens/light.tokens.json; dark.tokens.json uses {color.neutral.0}
+{
+  "color": {
+    "text": { "$type": "color", "$value": "{color.neutral.900}" },
+    "accent": { "$type": "color", "$value": "{color.amber.500}" }
+  }
+}
+```
+
+The build script runs Style Dictionary once per mode. Its built-in `css/variables` format writes
+the CSS. A small custom format writes a nested object typed with `as const`, and a custom
+transform turns lengths into numbers for React Native:
+
+```js
+// packages/tokens/build.mjs
+import StyleDictionary from "style-dictionary";
+import { fileHeader, minifyDictionary } from "style-dictionary/utils";
+
+StyleDictionary.registerFormat({
+  name: "typescript/theme",
+  format: async ({ dictionary, file, options }) => {
+    const values = minifyDictionary(dictionary.tokens, options.usesDtcg);
+    return `${await fileHeader({ file })}export const theme = ${JSON.stringify(values, null, 2)} as const;\n`;
+  },
+});
+
+StyleDictionary.registerTransform({
+  name: "size/number",
+  type: "value",
+  filter: (token) => token.$type === "dimension",
+  transform: (token) => token.$value.value,
+});
+
+for (const mode of ["light", "dark"]) {
+  const sd = new StyleDictionary({
+    source: ["tokens/base.tokens.json", `tokens/${mode}.tokens.json`],
+    platforms: {
+      css: {
+        transformGroup: "css",
+        buildPath: "dist/",
+        files: [{
+          destination: `${mode}.css`,
+          format: "css/variables",
+          // Primitives go in :root once; the dark file holds only its overrides.
+          filter: mode === "light" ? undefined : (token) => token.filePath.endsWith(`${mode}.tokens.json`),
+          options: { selector: mode === "light" ? ":root" : '[data-theme="dark"]' },
+        }],
+      },
+      ts: {
+        transformGroup: "css",
+        buildPath: "dist/",
+        files: [{ destination: `${mode}.ts`, format: "typescript/theme" }],
+      },
+      native: {
+        transforms: ["size/number"],
+        buildPath: "dist/",
+        files: [{ destination: `${mode}.native.ts`, format: "typescript/theme" }],
+      },
+    },
+  });
+  await sd.buildAllPlatforms();
+}
+```
+
+The same `space.2` token comes out in each platform's form:
+
+```css
+/* dist/light.css */
+/**
+ * Do not edit directly, this file was auto-generated.
+ */
+
+:root {
+  --color-amber-500: #f59e0b;
+  --color-neutral-0: #ffffff;
+  --color-neutral-900: #18181b;
+  --color-text: #18181b;
+  --color-accent: #f59e0b;
+  --space-2: 8px;
+}
+```
+
+```ts
+// dist/light.ts has space: { "2": "8px" }; dist/light.native.ts has the number:
+export const theme = {
+  "color": { /* … */ "text": "#18181b", "accent": "#f59e0b" },
+  "space": { "2": 8 }
+} as const;
+```
+
+### Lint every consumer
 
 A utility framework's fixed scale stops styles from drifting to arbitrary values like `13px` or
-`#3a3a3c`, which AI-written styles tend toward. Plain CSS has no such scale, so a lint rule
-enforces the tokens instead. Oxlint doesn't lint CSS, so run Stylelint with
+`#3a3a3c`, which AI-written styles tend toward. Plain CSS and React Native styles have no such
+scale, so lint rules enforce the tokens instead, in every place styles are written.
+
+Oxlint doesn't lint CSS, so run Stylelint with
 [`stylelint-declaration-strict-value`](https://www.npmjs.com/package/stylelint-declaration-strict-value)
 in CI next to Oxlint. It fails on raw values for the token properties and accepts only `var(--…)`
 and the listed keywords. A minimal `.stylelintrc.json`:
@@ -110,8 +243,8 @@ The list covers colors, `fill` and `stroke`, margin, padding and gaps, fonts and
 radii, shadows, and z-index. `expandShorthand: true` also checks the matching parts of shorthands
 such as `background`, `border`, `outline`, and `font`, so `border: 1px solid #000` fails while
 `border: var(--border-width) solid var(--color-border)` passes. `ignoreFunctions: false` rejects
-raw functions such as `rgb()` and `calc()`; define a token for any computed value. The rule doesn't check custom property definitions, so the token file
-can hold the raw values.
+raw functions such as `rgb()` and `calc()`; define a token for any computed value. The rule doesn't
+check custom property definitions, so the generated token CSS can hold the raw values.
 
 ```css
 /* Valid */
@@ -120,6 +253,17 @@ can hold the raw values.
 /* Invalid: raw font size */
 .button { font-size: 13px; }
 ```
+
+React Native styles are TypeScript, so Oxlint checks them. It has no built-in rule for raw style
+values, but its [JS plugins](https://oxc.rs/docs/guide/usage/linter/js-plugins.html), which are
+in alpha, load ESLint plugins. `no-color-literals` from
+[`eslint-plugin-react-native`](https://www.npmjs.com/package/eslint-plugin-react-native) fails on
+raw colors in styles. No published rule covers raw sizes, so add a small local plugin rule for
+the same properties as the Stylelint list. Inside `StyleSheet.create`, it reports literal values
+for color properties, margin, padding and gaps, `fontSize`, `lineHeight`, radii, shadows, and
+`zIndex`, except `0` and `transparent`. Properties without tokens, such as `flex: 1`,
+`opacity: 0.5`, or `aspectRatio: 1`, still pass. Token properties then accept only values from
+the generated theme, such as `theme.space[2]`.
 
 ## Application boundaries and rendering
 
@@ -216,6 +360,10 @@ long-term target, using Capacitor as an intermediate platform adds another migra
 TanStack Router stays in the browser app.
 [Expo DOM components](https://docs.expo.dev/guides/dom-components/) can reuse selected web screens
 inside the native shell while high-value workflows move to native controls.
+
+Native screens read the generated React Native theme from the same
+[`packages/tokens`](#one-json-token-source) package as the web CSS, so both apps change together.
+Choose the light or dark theme with React Native's `useColorScheme`.
 
 | Boundary | What can be reused | What remains separate |
 | --- | --- | --- |

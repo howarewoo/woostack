@@ -5,8 +5,11 @@ description: Create a project-owned component catalog, inspect drift, or request
 
 Use Design System for a live catalog of component variants, states, and interactions. It reuses
 your project's compatible components and tokens without migrating them. Missing controls come from
-Base UI, styled with plain CSS that uses only your tokens. Component and preview source remain the
-implementation reference; the catalog does not generate code snippets or copy controls.
+Base UI, styled with plain CSS that uses only your tokens. When your tokens come from a JSON
+source, the catalog uses the generated CSS variables or theme and reports a missing token as a gap.
+It never edits the source or generated files, or moves your tokens to JSON unless you ask.
+Component and preview source remain the implementation reference; the catalog does not generate
+code snippets or copy controls.
 
 You need [the skill installed](/docs/getting-started), repository access, and permission for any
 necessary catalog dependency changes. Send the examples below to your assistant using its
