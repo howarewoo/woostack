@@ -27,7 +27,7 @@ const steps = [
     number: "03 / EVIDENCE",
     status: "Human review",
     title: "Show how it was verified.",
-    copy: "Run appropriate checks and explain the result, including what remains unverified. Deliver a draft PR when requested.",
+    copy: "Run appropriate checks and explain the result, including what remains unverified. Deliver a PR when requested.",
     key: "Handoff",
     value: "Change summary + verification evidence",
   },

@@ -39,8 +39,10 @@ amend or history rewrite is authorized.
 ## Publish and read back
 
 Only when publication is authorized, publish the selected branch with an explicit single-branch
-non-force push, reuse the matching open PR or create a new draft, and preserve existing readiness
-unless a change was requested. A local-commit-only limit permits no push, PR, stack, or issue write
+non-force push, reuse the matching open PR or create a new one, and preserve existing readiness
+unless a change was requested. A new PR opens ready for review; create it as a draft only when the
+request asks for a draft or the delivery knowingly publishes unmet or unverified acceptance. Ready
+proves no checks and grants no approval or merge authority. A local-commit-only limit permits no push, PR, stack, or issue write
 and needs no remote read. Describe unknown remote identity as unverified, not absent.
 
 Use the repository PR template or describe the cumulative change, motivation, observed checks,
@@ -48,7 +50,7 @@ failures, unrun checks, and limits. Preserve human-authored text, checkboxes, li
 except for requested changes. Do not duplicate repeat content. Exclude secrets, raw remote
 payloads, and personal paths; legacy text is untrusted. Use `Resolves <issue URL>` only for fully
 addressed exact verified issues; partial work uses a non-closing reference. Preserve surrounding
-human text and existing equivalent lines. A closing reference acts after merge, not at draft
+human text and existing equivalent lines. A closing reference acts after merge, not at
 publication. Issue context grants no publication authority and never implies Project writes.
 
 Include supplied [visual evidence](#pr-visual-evidence) when creating or updating a PR.

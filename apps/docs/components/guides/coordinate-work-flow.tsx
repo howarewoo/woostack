@@ -6,7 +6,7 @@ export function CoordinateWorkFlow({ id = "coordinate-work-flow" }: { id?: strin
       id={id}
       title="From proposal to isolated task owners"
       height={724}
-      description="Orchestrate proposes task groups, prerequisites, and landing order. The user approves execution, or a named coordinator validates it against explicitly delegated authority. Revision-only feedback returns to the proposal and pauses. Before authorization there are no edits, worktree allocations, or worker dispatches. Ready groups run in separate worktrees with one active writer each. Dependent work waits for verified prerequisite content and contract evidence. Requested delivery includes draft PRs and native stacks for dependent PRs. Acceptance and PR identity are verified separately; only humans merge."
+      description="Orchestrate proposes task groups, prerequisites, and landing order. The user approves execution, or a named coordinator validates it against explicitly delegated authority. Revision-only feedback returns to the proposal and pauses. Before authorization there are no edits, worktree allocations, or worker dispatches. Ready groups run in separate worktrees with one active writer each. Dependent work waits for verified prerequisite content and contract evidence. Requested delivery includes PRs and native stacks for dependent PRs. Acceptance and PR identity are verified separately; only humans merge."
       caption="Independent groups can run together after authorization. Dependent work waits for verified prerequisites, which may be ready before a PR is published."
     >
       <Group y={326} height={174} title="Independent groups" />

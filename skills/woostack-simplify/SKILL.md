@@ -77,6 +77,7 @@ only when the user requests it, through the requested-delivery
 [delivery procedure](references/delivery.md). Standalone Git/PR requests can use optional
 woostack-deliver. Failed or unrun required commit/publication checks
 and local-only limits still block the affected operation. Disclose unmet completion criteria in
-authorized drafts; draft visibility proves neither completion nor consumer release. New PRs are
-drafts; never merge, auto-merge, or queue them. Stop after requested delivery rather than monitoring
+authorized drafts; draft visibility proves neither completion nor consumer release. New PRs open
+ready for review, or as drafts only when requested or when they knowingly publish unmet or
+unverified acceptance; never merge, auto-merge, or queue them. Stop after requested delivery rather than monitoring
 PR checks or starting repair loops.

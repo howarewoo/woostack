@@ -1,11 +1,11 @@
 ---
 title: Deliver one change
-description: Request a bounded implementation, check its results, and inspect the draft pull request.
+description: Request a bounded implementation, check its results, and inspect the pull request.
 ---
 
 Use Execute for one bounded outcome, such as a README update, feature, bug fix, or test task.
 You need repository access and the relevant skill [installed in your assistant](/docs/getting-started).
-Draft PR delivery also needs an authorized GitHub publication capability.
+PR delivery also needs an authorized GitHub publication capability.
 If the UI experience is still unsettled, [prototype the change first](/docs/guides/prototype).
 For an approved prototype, supply the accessible snapshot and handoff as the visual and interaction
 acceptance reference.
@@ -19,10 +19,10 @@ README task with your own outcome if needed:
 /woostack-execute Add or update the README's Verification section using the
 repository's actual check commands. Keep it focused on contributors choosing
 checks for a change. Verify the claims and links, run relevant checks, and
-submit a draft pull request. Do not merge.
+open a pull request. Do not merge.
 ```
 
-An explicit `/woostack-execute` request includes draft PR delivery unless you narrow it.
+An explicit `/woostack-execute` request includes PR delivery unless you narrow it.
 Add `Keep changes local; do not commit or push` for local work only. An ordinary natural-language
 implementation request authorizes local edits and checks, not automatic publication.
 
@@ -88,10 +88,11 @@ for a different design is not approval to change it. Missing reference access, f
 evidence leaves affected acceptance open. An eligible draft PR can disclose that limit; prototype
 integration remains incomplete. Use existing checks for focused geometry or state regressions where useful.
 
-## 3. Inspect the draft PR
+## 3. Inspect the PR
 
 Check the returned URL on GitHub. Confirm the intended head commit, approved base, description,
-and open draft state. New PRs are drafts; an update preserves existing readiness unless requested
+and open state. New PRs open ready for review, or as drafts only when you ask for one or when the
+PR publishes unmet or unverified acceptance. An update preserves existing readiness unless requested
 otherwise. If an issue was selected, closing keywords should appear only when the PR fully resolves it.
 Screenshots or recordings should render and match the current visible result.
 
