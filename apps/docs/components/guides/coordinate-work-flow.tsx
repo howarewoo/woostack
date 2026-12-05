@@ -67,7 +67,7 @@ export function CoordinateWorkFlow({ id = "coordinate-work-flow" }: { id?: strin
         width={320}
         height={82}
         title="Deliver + verify"
-        lines={["Draft PRs; native stacks for dependents", "Check acceptance and PR identity"]}
+        lines={["PRs; native stacks for dependents", "Check acceptance and PR identity"]}
       />
       <Label x={380} y={708}>
         Human review and merge

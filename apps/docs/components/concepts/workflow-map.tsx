@@ -37,7 +37,7 @@ export function WorkflowMap({ id = "workflow-map" }: { id?: string } = {}) {
         y={226}
         height={100}
         title="Execute"
-        lines={["Implement one outcome", "Run relevant checks", "Draft PR when requested"]}
+        lines={["Implement one outcome", "Run relevant checks", "PR when requested"]}
       />
       <Node
         x={280}
