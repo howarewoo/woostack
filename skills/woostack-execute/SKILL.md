@@ -311,9 +311,10 @@ secrets or personal data, or commit secrets or generated app files.
 ## Requested commit and publication
 
 Authorized publication may disclose failed or unavailable implementation acceptance without
-separate unfinished-draft approval; a new PR doing so opens as a draft. Explicit publication gates, required hooks, privacy, security and
-data-loss protections, clean scoped content, and user restrictions remain binding. Draft visibility
-establishes neither completion nor consumer-release evidence.
+separate unfinished-draft approval; a new PR doing so opens as a draft. Explicit publication gates,
+required hooks, privacy, security and data-loss protections, clean scoped content, and user
+restrictions remain binding. Draft visibility establishes neither completion nor consumer-release
+evidence.
 After task completion and requested delivery, later failures or feedback require a separate explicit
 repair request; reuse the workspace, branch, and PR. Local-only work ends with completion or an
 accurate blocked disposition; report a conflicting repository-required PR rather than publishing.
