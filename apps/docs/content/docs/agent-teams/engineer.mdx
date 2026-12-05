@@ -17,10 +17,11 @@ whatever Reviewer finds. It never merges.
   `orca orchestration worker-start --worktree new-child`. The worker implements and verifies with
   [Execute](/docs/skills/woostack-execute) and opens the pull request with
   [Deliver](/docs/skills/woostack-deliver). Your checkout stays untouched.
-- **Mark it ready for review.** Deliver opens new pull requests as drafts and leaves readiness
-  alone unless asked. Engineer's worker spec asks the worker to mark the pull request ready for
-  review once local verification passes. Your stage 1 grant, which lets Engineer open pull
-  requests, covers that step. A draft can be green and reviewed and still cannot merge.
+- **Open it ready for review.** Deliver opens new pull requests ready for review. It opens a
+  draft only when the request asks for one or when it knowingly publishes unmet or unverified
+  acceptance. If that happens, the worker finishes the work and marks the pull request ready once
+  local verification passes. Your stage 1 grant, which lets Engineer open pull requests, covers
+  that step. A draft can be green and reviewed and still cannot merge.
 - **Own the pull request.** Engineer follows CI and has the worker fix failures and conflicts until
   every check passes on the latest commit.
 - **Hand off for review.** A pull request that is out of draft and green goes to

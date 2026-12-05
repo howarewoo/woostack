@@ -50,7 +50,8 @@ just because the task names a child.
    and explicitly requested preparation commands run regardless of reused test results. An unresolved
    required commit-check failure or an out-of-scope correction stops the commit; never skip required
    checks or weaken assertions. Missing implementation acceptance remains unmet but does not block
-   an authorized draft unless it is an explicit commit or publication gate. Disclose unmet criteria.
+   an authorized draft unless it is an explicit commit or publication gate. A new PR that knowingly
+   publishes unmet or unverified acceptance opens as that draft. Disclose unmet criteria.
    For metadata-only maintenance or
    readiness, reuse the existing commits and skip preparation, staging, commit, and push when no
    ref change is needed.
@@ -65,10 +66,12 @@ just because the task names a child.
    not happen, and report remote identity as unverified rather than claiming absence or successful
    delivery. Otherwise follow the delivery
    [publish and read back](references/delivery.md#publish-and-read-back) procedure: publish the
-   task branch, reuse the matching open PR or create a new draft, apply its title/body,
+   task branch, reuse the matching open PR or create a new one, apply its title/body,
    issue-reference, and requested-note rules, and register
    [native stack membership](references/source-control.md#native-stack-membership) only when the
-   request or repository workflow requires it. Rewrites require explicit maintenance scope.
+   request or repository workflow requires it. A new PR opens ready for review, or as a draft only
+   when the request asks for one or it knowingly publishes unmet or unverified acceptance.
+   Rewrites require explicit maintenance scope.
 
 4. **Verify delivery.** Confirm the procedure's read-back with your own eyes: the published ref is
    the intended head, the PR is the intended one with the intended base, and the title and body are
@@ -96,8 +99,9 @@ uncertain results; report genuine provider or permission limits.
 
 Inspect each complete PR diff against its intended base and the combined stack diff against trunk:
 retain predecessor changes without unrelated commits or dropped work. Read back heads, bases,
-native order/membership, and requested readiness; refresh checks on new heads. New PRs default
-to draft; existing readiness is unchanged absent a request. Ready does not prove checks or grant
+native order/membership, and requested readiness; refresh checks on new heads. New PRs open ready
+for review, or as drafts only when requested or when they knowingly publish unmet or unverified
+acceptance; existing readiness is unchanged absent a request. Ready does not prove checks or grant
 approval or merge authority. Never change protections, credentials, or standing policy for maintenance.
 
 ## Report

@@ -1,6 +1,6 @@
 ---
 title: Coordinate several tasks
-description: Group executable tasks, approve the execution proposal, and check delegated results and draft PRs.
+description: Group executable tasks, approve the execution proposal, and check delegated results and PRs.
 ---
 
 import { CoordinateWorkFlow } from "@/components/guides/coordinate-work-flow";
@@ -19,7 +19,7 @@ angle-bracket placeholders with your task details:
 ```text
 /woostack-orchestrate Propose task groups and a delivery plan for the tasks below.
 Include scope, exclusions, real prerequisites, and verification for each group.
-After approval, implement them and deliver draft pull requests. Do not merge.
+After approval, implement them and deliver pull requests. Do not merge.
 
 <task 1: outcome, acceptance, non-goals, and prerequisites>
 <task 2: outcome, acceptance, non-goals, and prerequisites>
@@ -75,20 +75,21 @@ Safety, privacy, permission, publication, and release gates remain binding.
 | --- | --- |
 | Integrated increment | The combined diff is necessary, within scope, and supported by the relevant checks. |
 | Dependent work released | Its prerequisite content and contract evidence are ready. This can happen before PR publication. |
-| Draft PR published | Publication safeguards passed; GitHub shows the intended head, base, and PR state. A draft may disclose unfinished acceptance. |
+| PR published | Publication safeguards passed; GitHub shows the intended head, base, and PR state. A draft may disclose unfinished acceptance. |
 | Group complete | All acceptance criteria, requested delivery, and required native stack membership are verified. |
 
 For an approved prototype, completion includes the
 [full scoped fidelity comparison](/docs/guides/ship-change#compare-an-approved-prototype) on the
 integrated candidate. Separate worker passes or captures do not prove the combined experience matches;
-groups awaiting required integrated comparisons stay incomplete even when their draft PRs are published.
+groups awaiting required integrated comparisons stay incomplete even when their PRs are published.
 Unrelated groups can finish independently.
 
 ## 4. Inspect delivery
 
 Root PRs target the approved trunk branch. Dependent PRs target their predecessor's branch and
-require verified native stack registration; a chained base alone is insufficient. New PRs stay
-drafts, and updates preserve existing readiness unless a change was requested.
+require verified native stack registration; a chained base alone is insufficient. New PRs open
+ready for review. A group's PR opens as a draft only when you ask for drafts or when it publishes
+failed or unavailable acceptance. Updates preserve existing readiness unless a change was requested.
 
 In-scope repairs before completion stay with the same task owner and worktree. Repairs after
 completion need a new request. Only humans merge, enable auto-merge, or queue PRs for merge.

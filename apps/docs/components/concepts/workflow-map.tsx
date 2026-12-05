@@ -6,7 +6,7 @@ export function WorkflowMap({ id = "workflow-map" }: { id?: string } = {}) {
       id={id}
       title="Choose by the result you need"
       height={534}
-      description="A bounded change goes to Execute for edits and checks, with a draft PR when requested. An unsettled goal goes to Whiteboard for requirements or a plan without code edits. Several executable tasks go to Orchestrate, which proposes groups and checks approval or delegated authority before coordinating isolated workers. Debug investigates without editing; Simplify reduces working code while preserving behavior. These workflows are independent entry points."
+      description="A bounded change goes to Execute for edits and checks, with a PR when requested. An unsettled goal goes to Whiteboard for requirements or a plan without code edits. Several executable tasks go to Orchestrate, which proposes groups and checks approval or delegated authority before coordinating isolated workers. Debug investigates without editing; Simplify reduces working code while preserving behavior. These workflows are independent entry points."
       caption="Planning is optional for a clear task. Choose Debug for a read-only investigation or Simplify when working code is too complex."
     >
       <Group y={362} height={150} title="Other tasks" />
@@ -37,7 +37,7 @@ export function WorkflowMap({ id = "workflow-map" }: { id?: string } = {}) {
         y={226}
         height={100}
         title="Execute"
-        lines={["Implement one outcome", "Run relevant checks", "Draft PR when requested"]}
+        lines={["Implement one outcome", "Run relevant checks", "PR when requested"]}
       />
       <Node
         x={280}
