@@ -260,6 +260,10 @@ an implementation rationale. Refresh affected comparisons after corrections; reu
 evidence. Passing functional tests or implementation-only screenshots cannot close fidelity acceptance.
 Missing reference, runtime, fixtures, or capture capability leaves affected acceptance unmet. Add focused
 regressions for discovered geometry or state defects using existing checks where practical.
+Run screenshot-driven comparison and acceptance passes in a subagent on a fresh context: give it the
+URLs or app state, reference images, sizes, themes, and states. It captures, compares, and returns a
+table (item, matched / deviation / unmet, evidence path). Read only the captures it flags. Read a
+capture only in a later message than the command that writes it.
 
 Focused probes answering selected product-behavior or acceptance-blocker questions, adding a
 representative case to an existing check, and repairing its bounded setup are routine in-scope work.
