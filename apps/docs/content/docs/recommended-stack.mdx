@@ -44,6 +44,7 @@ Supporting tools depend on what the product needs:
 | Need | Recommendation |
 | --- | --- |
 | Native mobile | React Native, Expo, Expo Router; DOM components for selected web screens |
+| Native bottom sheets | [`@swmansion/react-native-bottom-sheet`](#mobile-apps) |
 | Desktop apps | [Tauri](#desktop-apps) with React/Vite |
 | Design token builds | [Style Dictionary](#one-json-token-source) |
 | Component catalog | Storybook with React/Vite |
@@ -364,6 +365,15 @@ inside the native shell while high-value workflows move to native controls.
 Native screens read the generated React Native theme from the same
 [`packages/tokens`](#one-json-token-source) package as the web CSS, so both apps change together.
 Choose the light or dark theme with React Native's `useColorScheme`.
+
+Build bottom sheets on
+[`@swmansion/react-native-bottom-sheet`](https://docs.swmansion.com/react-native-bottom-sheet/),
+inside one shared sheet component the whole app uses. Style the sheet's surface from the generated
+React Native theme. Unlike `@gorhom/bottom-sheet`, it runs gestures, snapping, and scroll
+coordination in native code without Reanimated or Gesture Handler, works with ordinary scroll
+views, and runs on the web; unlike platform-presented sheets such as Expo UI `BottomSheet`, Expo
+Router `formSheet`, or True Sheet, it lets the app draw the surface. The library is young (v1.x,
+first published in February 2026), so check its current release before adopting it.
 
 | Boundary | What can be reused | What remains separate |
 | --- | --- | --- |
