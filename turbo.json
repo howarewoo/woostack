@@ -18,11 +18,8 @@
       "env": ["DOCS_SITE_ORIGIN"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/skills/**"],
       "outputs": [
-        ".next/**",
-        "!.next/cache/**",
-        ".open-next/**",
+        "dist/**",
         ".wrangler/deploy/config.json",
-        ".source/**",
         "content/docs/skills/**",
         "$TURBO_ROOT$/.wrangler/deploy/config.json"
       ]
@@ -72,7 +69,7 @@
     },
     "docs#types:check": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/skills/**"],
-      "outputs": [".source/**", ".next/types/**", "content/docs/skills/**"]
+      "outputs": [".astro/**", "content/docs/skills/**"]
     },
     "//#lint:root": {
       "inputs": ["scripts/**", ".oxlintrc.json"],

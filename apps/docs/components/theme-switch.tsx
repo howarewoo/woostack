@@ -1,5 +1,3 @@
-"use client";
-
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { useTheme } from "fumadocs-ui/provider/base";

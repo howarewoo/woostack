@@ -8,9 +8,8 @@
     "**/skills-lock.json",
     "**/pnpm-lock.yaml",
     "**/.turbo/**",
-    "**/.source/**",
+    "**/.astro/**",
     "**/content/docs/skills/**",
-    "**/.next/**",
     "**/dist/**",
     "**/.claude/**",
     "**/catalog-public-import-*"

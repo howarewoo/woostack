@@ -36,17 +36,18 @@ commands and consistency requirements. Skill-specific assets remain with their o
 
 ## Documentation application
 
-[apps/docs/](apps/docs/README.md) is the Next.js and Fumadocs application.
+[apps/docs/](apps/docs/README.md) is the Astro and Fumadocs application.
 Authored guides live in `apps/docs/content/docs/`. Its
 [generator](apps/docs/scripts/gen-skills.mjs) validates the skill collection, reads
 skill frontmatter and bodies, transforms agent markup and links, and writes MDX
 pages and navigation under `apps/docs/content/docs/skills/`.
 
-The app's development and build entrypoints run generation before Next.js. The
-default build also packages the Cloudflare Worker, stages its read-only prerendered
-cache, and generates Wrangler discovery files at the repository root and in the app.
-Both discovery files point to the app-owned configuration and are cached with the
-Worker bundle by Turborepo.
+The app's development and build entrypoints run generation before Astro. The
+default build prerenders every page and Markdown file as static assets, packages the
+Cloudflare Worker that negotiates Markdown for docs requests, and generates Wrangler
+discovery files at the repository root and in the app. Both discovery files point to
+the configuration Astro generates from the app-owned `wrangler.jsonc` and are cached
+with the Worker bundle by Turborepo.
 Generated skill pages are ignored by Git: edit the owning skill, not its rendered
 page. Builds need access to the repository-level `skills/` directory. App-specific
 commands and deployment requirements stay in the docs README.

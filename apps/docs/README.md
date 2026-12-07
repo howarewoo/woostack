@@ -1,6 +1,6 @@
 # woostack docs site
 
-This documentation site uses Fumadocs and Next.js. It includes authored guides in `content/docs/`,
+This documentation site uses Astro and Fumadocs (`@fumadocs/astro`). It includes authored guides in `content/docs/`,
 a landing page, and reference pages generated from `../../skills/*/SKILL.md`.
 The generated pages are ignored by Git. Edit the skill source when its reference page needs a change.
 
@@ -10,14 +10,14 @@ Run these commands from the repository root:
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm dev --filter=docs      # generates skill pages, then starts Next on port 3000
+pnpm dev --filter=docs      # generates skill pages, then starts Astro on port 3000
 ```
 
 Run `pnpm build --filter=docs` to generate skill pages and build the Cloudflare Worker through Turborepo.
 `pnpm --filter docs test` checks generator rendering, frontmatter, local asset links (including
 angle-bracket destinations), and installation discovery with Node's built-in test runner (`node --test`).
 It does not invoke a planner, model, or GitHub. `pnpm lint --filter=docs` and `pnpm format:check --filter=docs`
-run Oxlint and Oxfmt checks. `pnpm types:check --filter=docs` checks Fumadocs generation and TypeScript types.
+run Oxlint and Oxfmt checks. `pnpm types:check --filter=docs` syncs Astro content types and checks TypeScript types.
 `pnpm verify --filter=docs` runs test, typechecking, lint, and formatting checks through Turborepo's
 task graph without duplicate execution; direct `pnpm --filter docs run verify` delegates
 to the task graph without duplicate execution.
@@ -42,13 +42,20 @@ The value must contain only an origin, without credentials, a path, a query, or 
 Localhost values are rejected. Turborepo includes this variable in the docs build cache key.
 An unset variable deliberately keeps production image URLs, including in local builds and previews.
 Set the override and rebuild if a preview must serve its own social images. Runtime `Host` and
-`X-Forwarded-Host` headers never select the origin; this preserves static prerendering and the
-read-only Worker cache. This variable changes metadata, not deployment routing or account settings.
+`X-Forwarded-Host` headers never select the origin; this preserves static prerendering.
+This variable changes metadata, not deployment routing or account settings.
 
 ## Deploy to Cloudflare Workers
 
-The app uses the OpenNext Cloudflare adapter. `wrangler.jsonc` owns the `woostack-docs`
-Worker, entrypoint, static assets, and Preview configuration.
+The app uses the Astro Cloudflare adapter. `wrangler.jsonc` owns the `woostack-docs`
+Worker name, entrypoint, compatibility settings, and Preview configuration.
+
+Every page, Markdown file (`/llms.txt`, `/llms-full.txt`, `/llms.mdx/docs/...`,
+`/docs/<page>.md`), social image, and the search index is prerendered as a static asset.
+Search runs in the browser against the static index. The Worker in `src/worker.ts` runs
+first only for `/docs` requests: when the `Accept` header prefers Markdown, it returns
+the page's Markdown; otherwise it serves the static asset. Redirects for moved pages
+are generated into `_redirects`.
 
 1. From the repository root, install dependencies and run the default build:
 
@@ -57,11 +64,12 @@ Worker, entrypoint, static assets, and Preview configuration.
    pnpm run build
    ```
 
-   The docs build generates skill pages, builds Next.js once, and creates
-   `apps/docs/.open-next/worker.js` and its assets. It also stages the prerendered
-   cache and writes Wrangler discovery files under `.wrangler/deploy/` at the root
-   and in the app. Both point to the app-owned configuration; Turborepo caches them
-   with the Worker bundle. Use `pnpm build --filter=docs` to skip the design app.
+   The docs build generates skill pages and runs `astro build`, which writes static assets
+   to `apps/docs/dist/client/`, the Worker to `apps/docs/dist/server/`, and the generated
+   Wrangler configuration to `apps/docs/dist/server/wrangler.json`. Wrangler discovery
+   files under `.wrangler/deploy/` at the root and in the app point to that configuration;
+   Turborepo caches them with the Worker bundle. Use `pnpm build --filter=docs` to skip
+   the design app.
 
 2. Check the built Worker locally:
 
@@ -71,7 +79,7 @@ Worker, entrypoint, static assets, and Preview configuration.
 
    Open the URL printed by Wrangler. Check `/docs/getting-started`, search,
    `/docs/getting-started.md`, and `/llms.txt`. Wrangler runs the Worker locally;
-   `pnpm dev --filter=docs` continues to use the Next.js development server.
+   `pnpm dev --filter=docs` continues to use the Astro development server.
    To check deployment packaging without publishing, run `npx wrangler deploy --dry-run`.
 
 3. Connect the repository to the `woostack-docs` Worker in Cloudflare Workers Builds.
@@ -102,25 +110,9 @@ provides deployment authentication through its configured API token.
 Custom domains and TLS are managed in the Cloudflare dashboard. Use Cloudflare's
 deployment rollback controls to restore a previous version.
 
-Prerendered pages use OpenNext's read-only Workers Static Assets cache. No R2 bucket,
-D1 database, Durable Objects, service bindings, or runtime application secrets are needed for the current
-site. Rebuild and deploy when content changes. Before adding ISR or on-demand revalidation,
-replace this cache with a writable backend following the
-[OpenNext caching guide](https://opennext.js.org/cloudflare/caching).
-
-## Deploy to Vercel
-
-Use these project settings:
-
-- Root directory: `apps/docs/`.
-- Include files outside the root directory in the build step: on. The generator reads
-  `../../skills/*/SKILL.md`; the build needs access to the repository outside `apps/docs/`.
-- Framework preset: Next.js.
-- Install command: `cd ../.. && pnpm install --frozen-lockfile`, using the root workspace and lockfile.
-- Build command: `cd ../.. && pnpm --filter docs run build:next`, which generates skill pages and builds Next.js without Worker packaging.
-
-Use the standard Next.js deployment. The configuration does not enable a static export.
-Check Vercel's current plan limits before choosing a hosting plan.
+No KV namespace, R2 bucket, D1 database, Durable Objects, Images binding, service
+bindings, or runtime application secrets are needed for the current site; Astro sessions
+and image transforms are disabled. Rebuild and deploy when content changes.
 
 ## How content is generated
 

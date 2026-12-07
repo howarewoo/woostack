@@ -106,7 +106,7 @@ The catalog remains a separate application rather than a documentation route.
 
 ## Documentation surface
 
-The documentation application uses Next.js and Fumadocs. Authored guides live in
+The documentation application uses Astro and Fumadocs. Authored guides live in
 `apps/docs/content/docs/`; skill references are generated from `skills/*/SKILL.md` during development
 and builds. Edit the source, not generated pages. The [docs README](apps/docs/README.md) owns app-specific
 development, generation, and deployment instructions.

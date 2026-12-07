@@ -1,12 +1,11 @@
-import { docs } from "collections/server";
+import { getCollection } from "astro:content";
+import { toFumadocsSource } from "@fumadocs/astro/source";
 import { loader } from "fumadocs-core/source";
-import { lucideIconsPlugin } from "fumadocs-core/source/lucide-icons";
 import { docsContentRoute, docsImageRoute, docsRoute } from "./shared";
 
 export const source = loader({
   baseUrl: docsRoute,
-  source: docs.toFumadocsSource(),
-  plugins: [lucideIconsPlugin()],
+  source: toFumadocsSource(await getCollection("docs"), await getCollection("meta")),
 });
 
 type Page = (typeof source)["$inferPage"];
@@ -35,4 +34,8 @@ export async function getLLMText(page: Page) {
   return `# ${page.data.title} (${page.url})
 
 ${processed}`;
+}
+
+export async function getMarkdownResponse(page: Page) {
+  return new Response(await getLLMText(page), { headers: { "Content-Type": "text/markdown" } });
 }
