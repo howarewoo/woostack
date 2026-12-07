@@ -1,0 +1,15 @@
+---
+import { Home } from "@/components/home/home";
+import Layout from "../layouts/Layout.astro";
+
+export const prerender = true;
+---
+
+<Layout
+  title="WooStack | Skills and guidance for coding agents"
+  ogTitle="Skills and guidance for coding agents"
+  description="Skills for AI coding assistants to refine a goal, plan the work, and make reviewable changes."
+  image="/opengraph-image"
+>
+  <Home client:load pathname={Astro.url.pathname} params={Astro.params} />
+</Layout>

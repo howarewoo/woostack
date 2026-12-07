@@ -1,5 +1,3 @@
-"use client";
-
 import { use, useMemo, useRef, useState } from "react";
 import { useDocsSearch } from "fumadocs-core/search/client";
 import { fetchClient } from "fumadocs-core/search/client/fetch";

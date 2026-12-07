@@ -192,7 +192,7 @@ the standalone catalog in `apps/design/`. Each app owns its dependencies; root
 tooling includes Wrangler so default deployment commands resolve locally.
 Installation uses the shared root `pnpm-lock.yaml`.
 
-Run from the repository root with Node `>=22.12.0` and pnpm 12.10.1:
+Run from the repository root with Node `>=22.23.4` and pnpm 12.10.1:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -219,7 +219,6 @@ Docs defaults to port 3000; the catalog defaults to port 5173. See the
 The docs build produces a deployable Cloudflare Worker and root Wrangler discovery
 metadata. After building, `npx wrangler deploy` publishes the docs Worker and
 `npx wrangler preview` deploys a branch Preview without promoting it to production.
-Use `pnpm --filter docs run build:next` when only the Next.js output is needed.
 
 `pnpm verify` runs the repository verification graph: docs tests, typechecking, Oxlint
 and Oxfmt checks, plus catalog specimen and lint/format checks in `apps/design`, alongside

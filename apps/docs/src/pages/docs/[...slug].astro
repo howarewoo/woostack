@@ -1,0 +1,37 @@
+---
+import type { GetStaticPaths } from "astro";
+import { Docs } from "@/components/docs";
+import { gitConfig } from "@/lib/shared";
+import { getPageImage, getPageMarkdownUrl, source } from "@/lib/source";
+import Layout from "../../layouts/Layout.astro";
+
+export const prerender = true;
+
+export const getStaticPaths = (() =>
+  source.getPages().map((page) => ({
+    params: { slug: page.slugs.join("/") || undefined },
+    props: { page },
+  }))) satisfies GetStaticPaths;
+
+const { page } = Astro.props;
+const { body: Content, toc } = await page.data.load();
+const tree = await source.serializePageTree(source.getPageTree());
+---
+
+<Layout title={page.data.title} description={page.data.description} image={getPageImage(page).url}>
+  <Docs
+    client:load
+    transition:persist="docs"
+    pathname={Astro.url.pathname}
+    params={Astro.params}
+    tree={tree}
+    title={page.data.title}
+    description={page.data.description}
+    toc={toc}
+    full={page.data.full}
+    markdownUrl={getPageMarkdownUrl(page).url}
+    githubUrl={`https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/apps/docs/content/docs/${page.path}`}
+  >
+    <Content />
+  </Docs>
+</Layout>

@@ -99,14 +99,14 @@ principles remain owned by the [root design guidance](../../DESIGN.md).
 
 ## Colors
 
-Global Fumadocs variables in `app/global.css` supply both themes. Dark uses graphite and panel
+Global Fumadocs variables in `src/styles/global.css` supply both themes. Dark uses graphite and panel
 surfaces, chalk prose, slate secondary text and mist links/focus. Light uses chalk and white
 surfaces, graphite prose, `secondary-light` text and cobalt links/focus. Cobalt/white filled actions
 stay the same in both themes. Preserve saved/system theme behavior and semantic callout colors.
 
 ## Typography
 
-The five licensed local WOFF2 files in `app/fonts/` are loaded through `next/font/local`.
+The five licensed local WOFF2 files in `src/fonts/` are preloaded and declared with `@font-face`.
 Archivo Black 400 is for the wordmark and home headline. DM Sans 400/600 is for prose, actions,
 docs navigation and docs headings. IBM Plex Mono 400/500 is for code, commands and compact home
 navigation. Fallbacks cover characters outside the supplied Latin subsets; synthetic weights are

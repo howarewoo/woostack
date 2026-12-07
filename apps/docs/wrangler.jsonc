@@ -1,12 +1,13 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "woostack-docs",
-  "main": ".open-next/worker.js",
+  "main": "./src/worker.ts",
   "compatibility_date": "2026-10-23",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
-    "directory": ".open-next/assets",
     "binding": "ASSETS",
+    // Docs pages reach the Worker first so `Accept: text/markdown` can select their Markdown.
+    "run_worker_first": ["/docs", "/docs/*"],
   },
   "preview_urls": true,
   "previews": {},

@@ -1,4 +1,5 @@
 import defaultMdxComponents from "fumadocs-ui/mdx";
+import { DocsBody } from "fumadocs-ui/layouts/docs/page";
 import type { MDXComponents } from "mdx/types";
 import type { ComponentProps } from "react";
 
@@ -9,16 +10,9 @@ function Image(props: ComponentProps<typeof DefaultImage>) {
   return <DefaultImage {...props} className={`border border-fd-border ${props.className ?? ""}`} />;
 }
 
-export function getMDXComponents(components?: MDXComponents) {
-  return {
-    ...defaultMdxComponents,
-    img: Image,
-    ...components,
-  } satisfies MDXComponents;
-}
-
-export const useMDXComponents = getMDXComponents;
-
-declare global {
-  type MDXProvidedComponents = ReturnType<typeof getMDXComponents>;
-}
+// `wrapper` gives the content island its prose styles.
+export default {
+  ...defaultMdxComponents,
+  img: Image,
+  wrapper: DocsBody,
+} satisfies MDXComponents;

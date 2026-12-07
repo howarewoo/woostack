@@ -11,15 +11,8 @@ The root [AGENTS.md](../../AGENTS.md) takes precedence.
   empty table cell.
 - `content/docs/skills/` is generated and gitignored. Edit `../../skills/*/SKILL.md`, and update
   affected authored guides when behavior changes.
-- Use the root [validation policy](../../AGENTS.md#validation). Turbopack rejects `node_modules`
-  links outside this repository's root.
-
-<!-- BEGIN:nextjs-agent-rules -->
-
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
+- Use the root [validation policy](../../AGENTS.md#validation).
+- The site is Astro with Fumadocs (`@fumadocs/astro`): pages in `src/pages/` are prerendered,
+  their React islands live in `components/`, and `src/worker.ts` only negotiates Markdown.
+  Fumadocs and Astro APIs change between versions; check the installed packages and current
+  docs, such as https://fumadocs.dev/docs/astro/manual-installation, before changing them.
