@@ -306,12 +306,13 @@ secrets or personal data, or commit secrets or generated app files.
 
 ### Screenshot passes
 
-Run screenshot-driven comparison and acceptance passes with the `subagent` tool and agent `general`
-on a fresh context. Give it the URLs or app state, reference images, sizes, themes, and states. It
-captures, compares, and returns a table: item, matched / deviation / unmet, evidence path. Read only
-the captures it flags. Run passes one at a time when they share one simulator or emulator; native
-checks such as adb, axe, and simctl share one device. Read a capture only in a later message than the
-command that writes it.
+Run screenshot-driven comparison and acceptance passes in a fresh-context subagent or delegated
+agent when the harness provides one. Give it the URLs or app state, reference images, sizes, themes,
+and states. It captures, compares, and returns a table: item, matched / deviation / unmet, evidence
+path. Read only the captures it flags. When the harness has none, run the passes in the main
+context, read only the flagged captures, and capture one at a time. Run passes one at a time when
+they share one simulator or emulator; native checks such as adb, axe, and simctl share one device.
+Read a capture only in a later message than the command that writes it.
 
 ## Requested commit and publication
 
