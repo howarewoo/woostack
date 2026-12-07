@@ -260,10 +260,6 @@ an implementation rationale. Refresh affected comparisons after corrections; reu
 evidence. Passing functional tests or implementation-only screenshots cannot close fidelity acceptance.
 Missing reference, runtime, fixtures, or capture capability leaves affected acceptance unmet. Add focused
 regressions for discovered geometry or state defects using existing checks where practical.
-Run screenshot-driven comparison and acceptance passes in a subagent on a fresh context: give it the
-URLs or app state, reference images, sizes, themes, and states. It captures, compares, and returns a
-table (item, matched / deviation / unmet, evidence path). Read only the captures it flags. Read a
-capture only in a later message than the command that writes it.
 
 Focused probes answering selected product-behavior or acceptance-blocker questions, adding a
 representative case to an existing check, and repairing its bounded setup are routine in-scope work.
@@ -307,6 +303,16 @@ add capture tooling, or claim verification.
 
 Track temporary resources and stop task-owned resources when their scenario ends. Never publish
 secrets or personal data, or commit secrets or generated app files.
+
+### Screenshot passes
+
+Run screenshot-driven comparison and acceptance passes in a fresh-context subagent or delegated
+agent when the harness provides one. Give it the URLs or app state, reference images, sizes, themes,
+and states. It captures, compares, and returns a table: item, matched / deviation / unmet, evidence
+path. Read only the captures it flags. When the harness has none, run the passes in the main
+context, read only the flagged captures, and capture one at a time. Run passes one at a time when
+they share one simulator or emulator; native checks such as adb, axe, and simctl share one device.
+Read a capture only in a later message than the command that writes it.
 
 ## Requested commit and publication
 
