@@ -355,6 +355,10 @@ test("setup writes a static-assets Worker folder and prints the deploy and Acces
   assert.equal(report.accessConfirmed, false);
   assert.match(text, /no snapshot can be published into this folder until Access is\s+confirmed/);
   assert.ok(text.includes(`--worker ${real} --confirm-access`));
+  assert.match(
+    text,
+    /only after the user reports seeing the Access sign-in page in step 5, never on your\s+own/,
+  );
 
   const accounted = publish({ worker: await makeWorker(t), accountId: "abc123", now: FIXED });
   assert.match(
@@ -477,6 +481,7 @@ test("publishing refuses until Access is confirmed, even with wrangler.jsonc in 
     (error) =>
       error instanceof BundleError &&
       /Access is not confirmed/.test(error.message) &&
+      /only after the user reports seeing the Access sign-in page/.test(error.message) &&
       /--confirm-access/.test(error.message),
   );
   await assert.rejects(readFile(path.join(setup.worker, "public", "board", "v1", "index.html")));

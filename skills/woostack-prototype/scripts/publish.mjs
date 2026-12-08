@@ -196,7 +196,7 @@ export function publish({
     ]);
   if (!existsSync(markerFile))
     throw new PublishError([
-      `Access is not confirmed for ${workerDir}; deploy the Worker as set up, protect all of its traffic with Access, check that a private window gets the sign-in page, then record it with: ${confirmCommand(workerDir)}`,
+      `Access is not confirmed for ${workerDir}; the user deploys the Worker as set up, protects all of its traffic with Access, and opens it in a private window. Run this only after the user reports seeing the Access sign-in page there, never on your own: ${confirmCommand(workerDir)}`,
     ]);
   const target = path.join(publicDir, prototypeSlug, snapshotSlug);
   const urlPath = `/${prototypeSlug}/${snapshotSlug}/`;
@@ -298,7 +298,8 @@ export function formatReport(report) {
       "",
       ...ACCESS_STEPS(report.name),
       "",
-      "Only after you have seen the sign-in page in step 5, record it, then publish snapshots:",
+      "Run this only after the user reports seeing the Access sign-in page in step 5, never on your",
+      "own; it records that confirmation, and then snapshots can be published:",
       `  ${report.confirmCommand}`,
     );
   } else {
