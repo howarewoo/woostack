@@ -1,138 +1,183 @@
 ---
-title: Deploy a full-stack Cloudflare Worker
-description: Release an Astro public site, React SPA, and Hono API together on two hostnames with one Worker.
+title: Deploy to Cloudflare Workers
+description: Release an Astro landing site, a React SPA, and a Hono API as separate Workers in the project's own Cloudflare account.
 ---
 
-Deploy separate Astro and React/Vite apps with a Hono API as one Cloudflare Worker. The public site
-runs at `example.com`; the app and its `/api` endpoints run at `app.example.com`. Both frontends use
-`/` as their public base.
+Deploy a landing site, a web app, and an API as three Cloudflare Workers in one account that belongs
+to this project. The Astro landing site runs at `example.com`. The React/Vite app runs at
+`app.example.com`, and the Hono API answers `app.example.com/api/*` on the same origin.
 
 You need:
 
 - A pnpm workspace with working builds for an Astro static site, a React/Vite SPA using standalone
   TanStack Router, and a Hono API compatible with Workers.
-- Wrangler installed in the API app, a GitHub repository, and permission to configure Actions.
-- A Cloudflare account with an active zone for your domain and permission to attach both hostnames.
-- Non-production database and auth resources for preview checks, plus the intended production bindings.
+- Wrangler as a locked dev dependency of the workspace root, a GitHub repository, and permission to
+  configure Actions.
+- A Cloudflare user with the Super Administrator role on an existing account, and a domain you can
+  move to the project's account.
+- Non-production database and auth resources for preview checks, plus the intended production resources.
 
 The example paths describe **your application**, not the Woostack documentation site.
-Replace the hostnames and adapt paths to your repository. This is a deployment guide, not a
-complete app scaffold: the asset assembly script and hostname dispatcher are project-owned code
-that must exist before verification.
+Replace the hostnames and Worker names, and adapt paths to your repository. This is a deployment
+guide, not a complete app scaffold.
 
 For the design and its tradeoffs, see [Runtime architecture](/docs/recommended-stack#runtime-architecture).
 To deploy this documentation site instead, use the
 [docs app README](https://github.com/howarewoo/woostack/blob/main/apps/docs/README.md).
 
-## 1. Configure the application
+## 1. Create the project's Cloudflare account
 
-### Build both frontends into separate asset namespaces
+Give every project its own account. Workers and D1 token permissions apply to a whole account, so a
+token in a shared account can change another project's Workers and data.
 
-Keep the source apps separate. For the example layout, `apps/site` builds the public site,
-`apps/app` builds the SPA, and `apps/api` owns the Worker entrypoint and Wrangler configuration.
+1. In the Cloudflare dashboard, go to **Accounts** and
+   [create an account](https://developers.cloudflare.com/fundamentals/account/create-account/) named
+   after the project. Cloudflare allows a limited number of additional Free accounts per user; the
+   linked page lists the requirements.
+2. [Add the project's domain](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/)
+   to the new account and wait until the zone is active. A zone belongs to one account; to bring an
+   existing zone over, [move the domain](https://developers.cloudflare.com/fundamentals/manage-domains/move-domain/).
+3. Invite only the people who work on this project.
+4. Create the project's other Cloudflare resources in this account, such as separate production and
+   preview Hyperdrive configurations.
+5. Under **Manage account** > **Account API tokens**, create an
+   [account API token](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/)
+   for deployment with these permissions:
 
-1. Build the SPA with Vite's [base](https://vite.dev/guide/build#public-base-path) and TanStack
-   Router's [basepath](https://tanstack.com/router/latest/docs/framework/react/api/router/RouterOptionsType#basepath-property)
-   set to `/`, not `/app/`.
-2. Set Astro's `site` to your public origin, such as `https://example.com`. Use static output,
-   [`build.format: "directory"`](https://docs.astro.build/en/reference/configuration-reference/#buildformat),
-   and `trailingSlash: "always"` for the URL mapping below. Static output needs no server adapter.
-3. Have your build script assemble both outputs into one clean generated directory:
-
-   | Copy the contents of | Into | Public host |
+   | Scope | Permission | Why |
    | --- | --- | --- |
-   | `apps/site/dist/` | `dist/assets/site/` | `example.com` |
-   | `apps/app/dist/` | `dist/assets/app/` | `app.example.com` |
+   | Entire account | Workers: Admin | The first deploy creates the Workers. |
+   | The project's domain | Workers Routes: Edit | Deploys attach the Custom Domains and the API route. |
 
-Keep the Worker bundle outside `dist/assets/` and ignore generated output in Git. Use the same
-assembly script locally and in CI. The result should include `site/index.html`, `site/_astro/`,
-`app/index.html`, and `app/assets/` beneath `dist/assets/`. The `site` and `app` prefixes are internal
-storage namespaces, never public URL prefixes.
+   Once the Workers exist, you can lower Workers to Editor. Add D1: Edit only if the release
+   applies D1 migrations, such as a Cher Ami feedback board's. See
+   [Workers roles and permissions](https://developers.cloudflare.com/workers/authorization/workers/).
+6. [Copy the account ID](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/).
+   In GitHub, create a `production` environment restricted to `main`. Store the token as the
+   `CLOUDFLARE_API_TOKEN` secret and the account ID as the `CLOUDFLARE_ACCOUNT_ID` variable.
+   Use a second environment with its own token for previews if they deploy from Actions.
 
-If either build emits `_headers` or `_redirects`, move the required rules into hostname-aware
-Worker handling and exclude those metadata files from uploaded assets. Preserve security headers;
-do not combine both apps' catch-all redirects.
+## 2. Configure the Workers
 
-If your public site includes documentation, integrate
-[Fumadocs with Astro](https://www.fumadocs.dev/docs/manual-installation/astro) there and prerender
-`/docs/` pages. Generate its [static search index](https://www.fumadocs.dev/docs/deploying/static)
-in the same build, with the client loading a root-host path such as `/docs/search-index.json`.
-Do not copy the integration example's `/api/search` path: this topology reserves `/api` for the
-app host. Include article HTML, search data, and client assets in the site output.
+Keep each app in its own folder with its own Wrangler configuration. For the example layout,
+`apps/site` is the landing site, `apps/app` is the SPA, and `apps/api` is the Hono API.
+The compatibility dates below are illustrative; use the date your project has tested.
 
-### Configure one Worker and two Custom Domains
+### Landing Worker
 
-For `apps/api/src/index.ts` as the Worker entrypoint, adapt this `apps/api/wrangler.jsonc`.
-The compatibility date is illustrative; use the date your project has tested.
+1. Set Astro's `site` to your public origin, such as `https://example.com`. Use static output,
+   [`build.format: "directory"`](https://docs.astro.build/en/reference/configuration-reference/#buildformat),
+   and `trailingSlash: "always"`. Static output needs no server adapter.
+2. Add a `404.html` page and a `robots.txt` for the root host.
+3. Add `apps/site/wrangler.jsonc`:
 
 ```jsonc
 {
-  "name": "fullstack-app",
-  "main": "./src/index.ts",
+  "name": "example-site",
   "compatibility_date": "2026-10-25",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [
-    { "pattern": "example.com", "custom_domain": true },
-    { "pattern": "app.example.com", "custom_domain": true }
-  ],
+  "routes": [{ "pattern": "example.com", "custom_domain": true }],
   "assets": {
-    "directory": "../../dist/assets",
-    "binding": "ASSETS",
-    "html_handling": "none",
-    "not_found_handling": "none",
-    "run_worker_first": true
+    "directory": "./dist",
+    "not_found_handling": "404-page"
   }
 }
 ```
 
-Both [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
-attach to this Worker. They are exact hostnames, not wildcard path routes. Resolve conflicting DNS
-records before attaching them. This production configuration disables alternate `workers.dev` and
-preview URLs. Give each preview its own Worker, hostname pair, dispatch configuration, and data;
-do not attach production domains to a preview.
+This Worker serves only [static files](https://developers.cloudflare.com/workers/static-assets/routing/static-site-generation/).
+The default `html_handling` redirects `/pricing` to `/pricing/` for directory pages, and a missing
+page returns your `404.html` with status 404.
 
-### Implement hostname dispatch before asset lookup
+If your public site includes documentation, integrate
+[Fumadocs with Astro](https://www.fumadocs.dev/docs/manual-installation/astro) and prerender
+`/docs/` pages. Generate its [static search index](https://www.fumadocs.dev/docs/deploying/static)
+in the same build, with the client loading a root-host path such as `/docs/search-index.json`.
+This Worker runs no server code, so do not copy the integration example's `/api/search` path.
 
-The Wrangler configuration does not select between apps. The
-[ASSETS binding matches only the pathname](https://developers.cloudflare.com/workers/static-assets/binding/#runtime-api-reference),
-so forwarding `/` unchanged would give both hosts the same file.
-[Worker-first routing](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/#run-your-worker-script-first)
-ensures the dispatcher runs even when an asset exists. All asset requests invoke Worker code.
+If a public page requires request-time SSR, use the
+[Astro Cloudflare adapter](https://docs.astro.build/en/guides/integrations-guide/cloudflare/) and its
+generated Worker configuration for this Worker instead.
 
-Implement the dispatcher in the entrypoint in this order:
+### App Worker
 
-1. Match `new URL(request.url).hostname` against your two configured hosts. Reject unknown hosts
-   and direct requests to `/site`, `/app`, and their descendants. Keep rewritten paths inside the
-   selected namespace, including after decoding or normalization; clients must not select or escape it.
-2. On the app host, pass `/api` and `/api/*` to Hono before looking for assets. Preserve the original
-   URL, method, headers, and body. Unknown API routes return API 404 responses. On the root host,
-   return 404 for those paths.
-3. For other `GET` and `HEAD` requests, look up the selected file through `env.ASSETS.fetch()` with
-   an internally rewritten pathname. Preserve the method and relevant headers; `HEAD` has no response
-   body. Do not use global `fetch()` to call your public hosts, which would re-enter the Worker.
-4. On an app-host asset miss only, return `/app/index.html` for HTML navigation. Exclude API paths,
-   `/assets/*`, file URLs, `robots.txt`, and sitemaps even when opened in a browser. Other methods
-   and non-HTML requests never receive the shell. Return 404 for remaining misses. A custom public
-   404 page must retain status 404.
+1. Build the SPA with Vite's [base](https://vite.dev/guide/build#public-base-path) and TanStack
+   Router's [basepath](https://tanstack.com/router/latest/docs/framework/react/api/router/RouterOptionsType#basepath-property)
+   set to `/`.
+2. Put a `robots.txt` in the app's `public/` folder. Without the file, the request would receive the
+   app shell.
+3. Add `noindex` to the shell's initial HTML unless app pages are meant to be indexed.
+4. Add `apps/app/wrangler.jsonc`:
 
-With automatic HTML handling disabled, use these explicit mappings:
+```jsonc
+{
+  "name": "example-app",
+  "compatibility_date": "2026-10-25",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "app.example.com", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
+```
 
-| Public request | Internal asset lookup |
-| --- | --- |
-| `https://example.com/` | `/site/index.html` |
-| `https://example.com/pricing/` | `/site/pricing/index.html` |
-| `https://example.com/docs/getting-started/` | `/site/docs/getting-started/index.html` |
-| `https://example.com/docs/search-index.json` | `/site/docs/search-index.json` |
-| `https://example.com/_astro/main.css` | `/site/_astro/main.css` |
-| `https://app.example.com/assets/main.js` | `/app/assets/main.js` |
-| `https://app.example.com/settings`, HTML navigation with no matching asset | `/app/index.html` |
+In [single-page application mode](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/),
+a path without a matching file returns `index.html` with status 200, so deep links load the app.
+Missing files under `/assets/` also receive the shell; Vite's hashed file names keep current
+references valid.
 
-The dispatcher also owns canonical redirects because
-[`html_handling: "none"`](https://developers.cloudflare.com/workers/static-assets/routing/advanced/html-handling/#disable-html-handling)
-disables automatic ones. For an existing public page, redirect `/pricing` and `/pricing/index.html`
-to `/pricing/`, preserving the query string. Check existence first. Redirects, canonicals, and generated
-asset links must never expose internal prefixes. Leave global SPA fallback disabled.
+### API Worker
+
+Mount the Hono app under `/api`, because the route passes the full path:
+
+```ts
+import { Hono } from "hono";
+
+const app = new Hono().basePath("/api");
+
+app.get("/health", (c) => c.json({ ok: true }));
+
+export default app;
+```
+
+Add `apps/api/wrangler.jsonc`:
+
+```jsonc
+{
+  "name": "example-api",
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-10-25",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "app.example.com/api/*", "zone_name": "example.com" }],
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<production-hyperdrive-id>" }]
+}
+```
+
+The [zone route](https://developers.cloudflare.com/workers/configuration/routing/routes/) needs a
+proxied DNS record for `app.example.com`, which the app Worker's Custom Domain creates. On the first
+release, deploy the app Worker before the API Worker. A route takes precedence over a Custom Domain on
+the same hostname, so `/api/*` reaches the API and every other path reaches the app. Keep API paths
+under `/api/`; a request to `/api` alone reaches the app Worker.
+
+Unknown paths under `/api/` return Hono's 404 response. Keep the `nodejs_compat` flag if your
+PostgreSQL driver needs it, such as `pg`.
+
+All three configurations disable `workers.dev` and preview URLs, so each Worker is reachable only on
+its own host. Resolve conflicting DNS records for `example.com` and `app.example.com` before the first
+deploy.
+
+### Previews
+
+Add a `preview` [Wrangler environment](https://developers.cloudflare.com/workers/wrangler/environments/)
+to each configuration and deploy it with `--env preview`. Wrangler names the preview Worker
+`<name>-preview`. Routes and bindings are not inherited by environments, so set both. For example,
+use `preview.example.com` for the landing Worker, `app-preview.example.com` for the app Worker, and
+`app-preview.example.com/api/*` with a preview Hyperdrive configuration for the API Worker. Never attach
+production hostnames or bindings to a preview.
 
 ### Connect authentication and the database
 
@@ -142,31 +187,25 @@ Use ordinary links to enter the app; public-site browser calls to its API need a
 
 Configure authentication callbacks and allowed origins for the app hostname. Prefer host-scoped
 application session cookies. Preserve server-side session verification, authorization, and CSRF
-controls; sharing one Worker does not replace them.
+controls; a shared origin does not replace them.
 
-Keep database credentials and auth secrets in Worker secrets or bindings, never in generated HTML
-or `VITE_*` variables. Add Hyperdrive and the compatibility flags required by your chosen driver.
-For permission checks, billing, and read-after-write flows, use a
+Keep database credentials and auth secrets in the API Worker's secrets and bindings, never in
+generated HTML or `VITE_*` variables. For permission checks, billing, and read-after-write flows, use a
 [cache-disabled Hyperdrive configuration](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/#disable-caching).
 Query caching is enabled by default; disabling it retains connection pooling.
 
-If a public page requires request-time SSR, the static configuration above is insufficient. Use the
-[Astro Cloudflare adapter](https://docs.astro.build/en/guides/integrations-guide/cloudflare/) and its
-supported custom entrypoint to dispatch Astro on the root host and Hono on the app host. Reconcile
-the generated Worker configuration and assets with the SPA output before continuing.
+## 3. Verify the built apps
 
-## 2. Verify the built application
-
-Run your repository's frontend builds and asset assembly script first. From the repository root,
-start the combined Worker:
+Build all three apps first. Run each Worker locally from the repository root:
 
 ```bash
-pnpm --dir apps/api exec wrangler dev
+pnpm exec wrangler dev --config apps/site/wrangler.jsonc --port 8788
+pnpm exec wrangler dev --config apps/api/wrangler.jsonc --port 8787
 ```
 
-Map two local test hostnames to the Worker address and port Wrangler prints, and configure the
-dispatcher to accept them only in local development. A `localhost` request alone cannot verify host
-selection. Keep app dev servers for UI iteration; use this combined build to check deployment behavior.
+For app-to-API calls, serve the built SPA with `vite preview` and proxy `/api` to the API's port
+through Vite's `preview.proxy`. Local checks cannot prove the route on the app host; check that in
+the HTTPS preview.
 
 Before publishing, run these checks. Routes such as `/pricing/` and `/settings` assume your app
 implements them; substitute real routes with the same role.
@@ -174,14 +213,12 @@ implements them; substitute real routes with the same role.
 | Check | Expected result |
 | --- | --- |
 | Fetch `/` on both hosts without executing JavaScript | Root returns public HTML and metadata; app returns its shell, never the public homepage. |
-| Fetch a public article, `robots.txt`, and sitemap | Canonicals and sitemap URLs use the production root origin, without internal prefixes, private app routes, or API URLs. Each host serves its own robots policy. |
+| Fetch a public article, `robots.txt`, and sitemap | Canonicals and sitemap URLs use the production root origin, without private app routes or API URLs. Each host serves its own robots policy. |
 | Open a docs deep link without JavaScript, then enable it and search | Initial HTML contains the article; search loads the static root-host index and returns working links. Skip if the site has no docs. |
-| Open and reload an app deep link such as `/settings` | App shell, app-host assets, and TanStack Router load correctly. |
-| Call known and unknown `/api/*` routes on both hosts | App returns API results or API 404; root never exposes Hono. |
-| Request a missing public page and missing files under `/_astro/` and `/assets/` | HTTP 404, including direct browser navigation to the files. |
-| Request internal prefixes or files belonging to the other host | No cross-host asset exposure or successful shell fallback, including encoded or normalized path variants. |
-| Request an existing public page without its canonical slash or through `index.html` | Redirect stays on the public host, preserves the query, and hides internal prefixes. |
-| Send a non-HTML request, a non-navigation method, or an unknown host | No successful shell fallback; unknown host is rejected. |
+| Open and reload an app deep link such as `/settings` | App shell, app assets, and TanStack Router load correctly. |
+| Call known and unknown `/api/*` routes on both hosts | On the app host, the API returns results or its 404; on the root host, the landing 404 page. |
+| Request a missing public page and a missing file under `/_astro/` | HTTP 404 from the landing Worker. |
+| Request an existing public page without its trailing slash | Redirect to the slash URL on the public host. |
 | Inspect public, app, and preview responses | Production public pages are indexable; app shells and previews have the intended `noindex`. Private data requires authentication. |
 
 Use Playwright for critical journeys, including the public-site-to-app transition. Inspect raw
@@ -189,7 +226,7 @@ responses rather than only the hydrated DOM. Check metadata against the
 [SEO expectations](/docs/recommended-stack#seo) and validate structured data, if present, with Google's
 Rich Results Test.
 
-Repeat both-host checks over HTTPS in a trusted preview. Verify managed Neon Auth login, session
+Repeat the checks over HTTPS on the preview Workers. Verify managed Neon Auth login, session
 restoration, authenticated requests, and logout there, including callback URLs and cookie scope.
 A local Better Auth fixture cannot prove managed-provider integration.
 
@@ -197,100 +234,60 @@ A local Better Auth fixture cannot prove managed-provider integration.
 
 | Symptom | Check and recovery | Confirmation |
 | --- | --- | --- |
-| Both hosts show the same homepage | Confirm Worker-first routing and hostname selection before namespaced ASSETS lookup. | Fetching `/` on each host returns the correct app. |
-| Missing JavaScript receives HTML | Exclude file and asset paths from shell fallback; keep global fallback off. | Missing assets return 404, not `text/html` with status 200. |
-| Docs search fails while articles load | Check the client index URL and that assembly copied the generated index. | Search fetches root-host static JSON and opens a result. |
+| `/api/*` returns the app shell | Check that the API Worker deployed with its route on the app host, in the same account and zone. | API calls on the app host return JSON or the API's 404. |
+| The API deploy fails on the first release | Deploy the app Worker first, so its Custom Domain creates the DNS record the route needs. | The API Worker lists its route under **Domains & Routes**. |
+| Wrangler reports an authentication error | Check the token's Workers and Workers Routes permissions and that `CLOUDFLARE_ACCOUNT_ID` is the project's account. | The deploy creates or updates all three Workers. |
+| Docs search fails while articles load | Check the client index URL and that the build emitted the index. | Search fetches root-host static JSON and opens a result. |
 | Login loops or sessions disappear in preview | Check preview callback URLs, trusted origins, HTTPS, and cookie scope against the managed provider. | Login and session restoration succeed on the preview app hostname. |
 | Permission changes appear late | Check whether the auth module reads through a cached database client. | Permission reads use the uncached primary path and reflect committed changes. |
 
-## 3. Configure delivery with GitHub Actions
+## 4. Deploy from one release workflow
 
-Use one release pipeline for the Worker and both frontends. Separate app jobs deploying to the same
-Worker can overwrite each other's assets. Keep untrusted PR verification separate from jobs with
-production credentials.
+Deploy all of the project's Workers from one release workflow. Keep untrusted PR verification
+separate from jobs with production credentials.
 
 1. **Verify pull requests.** Install with `pnpm install --frozen-lockfile`, then run the repository's
-   type, lint, format, and relevant test commands. Build and assemble the complete deployment, then
-   run the Workers checks above. Declare the pnpm version in `packageManager` and Node for tooling;
-   cache the pnpm store without treating cached dependencies as authoritative.
-2. **Deploy trusted previews.** Use an isolated preview Worker, hostname pair, non-production bindings,
-   and data. Protect access where needed and apply `noindex` to reachable preview pages. Run the HTTPS
-   and managed-auth checks before production.
-3. **Release production.** After required checks pass on `main`, use a protected GitHub environment
-   and serialize deployments. Release the verified Worker and both asset namespaces together.
+   type, lint, format, and relevant test commands. Build every app and run the checks above. Declare
+   the pnpm version in `packageManager` and Node for tooling.
+2. **Deploy trusted previews.** Deploy the preview Workers with non-production bindings and data.
+   Protect access where needed and apply `noindex` to reachable preview pages. Run the HTTPS and
+   managed-auth checks before production.
+3. **Release production.** After required checks pass on `main`, use the protected `production`
+   environment and serialize deployments. Deploy the app Worker, then the API Worker, then the landing
+   Worker. Ship an API change the app needs in an earlier release than the app code that uses it.
 4. **Check and record the release.** Smoke-check both hostnames, an app deep link, and the API. Record
-   the commit and deployment identity so an operator can identify or roll back the complete release.
-   After release, Search Console and PageSpeed Insights can check indexing and performance.
-
-Cloudflare's [GitHub Actions integration](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
-supports Wrangler CLI or `cloudflare/wrangler-action`. Store `CLOUDFLARE_API_TOKEN` in GitHub environment
-secrets, limit it to the deployment account and required permissions, and supply
-`CLOUDFLARE_ACCOUNT_ID` through the environment. Use read-only repository permissions unless a job
-needs more, and pin third-party actions to reviewed commit SHAs.
+   the commit and each Worker's deployment so an operator can
+   [roll back](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/)
+   the Worker that failed. After release, Search Console and PageSpeed Insights can check indexing and performance.
 
 Never pass deployment credentials to forked PRs or run untrusted code with `pull_request_target`
-secrets. Disable any second automatic deployment path targeting the same Worker.
-
-Build once for the target environment. If build and deploy are separate jobs, transfer the verified
-Worker bundle, both asset namespaces, and deployment configuration together. Use Wrangler's
-`--config` to select that configuration, ensuring `main` and `assets.directory` resolve to the
-transferred files. For a [prebundled Worker](https://developers.cloudflare.com/workers/wrangler/bundling/),
-deploy with `--no-bundle`; framework-generated builds must use their generated deployment config.
-Do not deploy only one app's output or rebuild unverified artifacts in the release job.
+secrets. Use read-only repository permissions unless a job needs more, and pin third-party actions to
+reviewed commit SHAs. If Workers Builds is connected to any of the Workers,
+[disconnect it](https://developers.cloudflare.com/workers/ci-cd/builds/#disconnecting-builds) so the
+workflow is the only deployment path.
 
 Run production Drizzle Kit migrations through controlled release automation, not inside API requests
 or from a developer machine. Keep changes compatible with the deployed app and intended rollback.
 A failed migration stops the dependent release; rolling back a Worker does not restore the schema
 or data. Record the migration's recovery procedure separately.
 
-### Build and deploy on a self-hosted runner
+### Release scripts
 
-To avoid Cloudflare build minutes and GitHub-hosted runner compute, run the build, checks, and
-Wrangler deployment on your own machine. GitHub Actions still coordinates the job; Cloudflare
-receives the built Worker and assets. This is self-hosted execution, not a self-hosted GitHub
-control plane.
-
-GitHub currently lists [self-hosted runner usage as free](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
-You still pay for your machine, storage, networking, and Cloudflare runtime services. GitHub artifact
-and cache storage have separate billing rules. This example uses neither artifact uploads nor the
-Actions cache service; all build output stays on the runner until deployment. Standard GitHub-hosted
-runners are also free for public repositories, so self-hosting is not always a cost saving.
-
-Use this example for a **trusted private repository**. GitHub
-[recommends against self-hosted runners for public repositories](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#hardening-for-self-hosted-runners)
-because untrusted workflows can compromise the machine. Do not run PR code on the production runner,
-even without deployment secrets: a persistent compromise can steal credentials from a later job.
-Labels select runners; they are not an access-control boundary. Restrict runner access to trusted
-repositories and workflows, and prefer a clean, single-job ephemeral runner. Use isolated runners
-without production access for any untrusted verification.
-
-Before enabling the workflow:
-
-1. [Register a self-hosted runner](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/add-runners)
-   on a dedicated Linux x64 machine with the custom label `cloudflare-deploy`. Keep its runner software
-   current and compatible with the pinned checkout action. Preinstall Git, the project's Node and pnpm
-   versions, and any browser or system dependencies needed by its checks. Do not use a personal
-   workstation or retain unrelated credentials on the machine.
-2. Protect `main` and restrict edits to workflows and release scripts. Configure a `production`
-   GitHub environment restricted to `main`, with approval where supported by your repository and
-   plan. Put `CLOUDFLARE_API_TOKEN` in its secrets and `CLOUDFLARE_ACCOUNT_ID` in its variables. Environment
-   approval is not runner isolation; trusted build scripts run on the same machine as deployment.
-3. [Disconnect the Worker's repository integration](https://developers.cloudflare.com/workers/ci-cd/builds/#disconnecting-builds)
-   so Workers Builds does not also run on pushes. Disabling production deployment alone can still
-   leave builds running. Disable any other pipeline targeting this Worker.
-4. Implement and locally verify the release-script contract below in your application. The names and
-   output paths are proposed examples, not commands shipped by Woostack.
+Implement and locally verify these root package scripts. The names are proposed examples, not
+commands shipped by Woostack.
 
 | Root package script | Required behavior |
 | --- | --- |
 | `ci:verify` | Runs the project's required type, lint, format, and test checks; exits nonzero on failure. |
-| `build:release` | Builds both frontends, assembles `dist/assets/site/` and `dist/assets/app/`, and emits a prebundled Worker plus `dist/worker/wrangler.jsonc`. The generated config points `main` at that bundle and `assets.directory` at `../assets`, and includes the production routes and bindings. |
-| `test:release` | Checks the assembled output in the Workers runtime against the both-host acceptance checks above, using non-production resources; stops its local servers when done. |
-| `smoke:production` | Checks both live HTTPS hosts, an app deep link, and the API; fails if the deployed release is unhealthy. It does not automatically roll back or mutate application data. |
+| `build:release` | Builds the landing site, the SPA, and the API into the paths their Wrangler configurations name. |
+| `test:release` | Checks the built output against the acceptance checks above, using non-production resources; stops its local servers when done. |
+| `smoke:production` | Checks both live HTTPS hosts, an app deep link, and the API; fails if the release is unhealthy. It does not automatically roll back or mutate application data. |
+
+### Workflow
 
 Place the adapted workflow at `.github/workflows/deploy-production.yml` **in your application
-repository**. Once enabled, a push to `main` deploys production; a manual run is accepted only from
-`main`. There is deliberately no `pull_request`, `pull_request_target`, or `workflow_run` trigger.
+repository**. A push to `main` deploys production; a manual run is accepted only from `main`.
+There is deliberately no `pull_request`, `pull_request_target`, or `workflow_run` trigger.
 
 ```yaml
 name: Deploy production
@@ -310,7 +307,7 @@ concurrency:
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, linux, x64, cloudflare-deploy]
+    runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 30
     defaults:
@@ -322,23 +319,34 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Verify source
         run: pnpm run ci:verify
 
-      - name: Build the complete release
+      - name: Build every app
         run: pnpm run build:release
 
-      - name: Verify the built deployment
+      - name: Verify the built apps
         run: pnpm run test:release
 
-      - name: Deploy the verified release
+      - name: Deploy the Workers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm --dir apps/api exec wrangler deploy --config ../../dist/worker/wrangler.jsonc --no-bundle
+        run: |
+          pnpm exec wrangler deploy --config apps/app/wrangler.jsonc
+          pnpm exec wrangler deploy --config apps/api/wrangler.jsonc
+          pnpm exec wrangler deploy --config apps/site/wrangler.jsonc
 
       - name: Check production
         run: pnpm run smoke:production
@@ -348,23 +356,54 @@ jobs:
           printf 'Release commit: %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 ```
 
-The checkout action is pinned to a release commit; review and update that pin through your normal
-dependency process. The example assumes Wrangler is a locked dependency of `apps/api`. Adapt the
-30-minute timeout to measured build duration. Build and verification scripts must receive any
-required non-production configuration explicitly; production credentials are supplied only to the
-deployment step, not to the whole job. On a persistent machine, step-scoped secrets alone cannot
-protect against code that has already compromised the runner.
+The actions are pinned to release commits; review and update the pins through your normal dependency
+process. `node-version-file` reads the Node version from `package.json` fields such as `engines.node`;
+point it at `.nvmrc` or similar if that is where your project declares Node. Adapt the 30-minute timeout to
+measured build duration. Build and verification scripts must receive any required non-production
+configuration explicitly; production credentials go only to the deploy step.
 
-Keep the build and deploy in the same job so Wrangler uploads exactly the output that passed
-verification, without transferring artifacts through GitHub storage. Do not add a `wrangler-action`
-step that rebuilds the application. A repository with schema changes also needs its controlled
-migration and recovery step before the dependent deployment; this example does not implement one.
+Keep the build and deploy in the same job, so Wrangler uploads exactly the output that passed
+verification. The deploy step stops at the first failing Worker. A repository with schema changes also
+needs its controlled migration and recovery step before the dependent deployment; this example does
+not implement one. An optional extra Worker, such as a feedback board, adds its own `wrangler deploy`
+line, after its migrations if it has any.
 
-A successful run shows the job on your labeled runner, successful both-host smoke checks, the
-commit in the job summary, and Wrangler's deployment identity in the logs. Confirm that no matching
-Workers Builds run occurred. If deployment succeeds but smoke checks fail, the new release is already
-live: inspect the recorded deployment identity and use the established recovery procedure.
+A successful run shows three Wrangler deployments in the logs, successful smoke checks, and the commit
+in the job summary. Confirm that no Workers Builds run occurred. If deployment succeeds but smoke checks
+fail, the new release is already live: identify the failing Worker's deployment and use the established
+recovery procedure.
 
-If the job remains queued, check that the runner is online, has every requested label, and is allowed
-to run this repository's workflow. If it waits for environment approval, inspect the `production`
-environment's rules. Neither symptom requires switching to a GitHub-hosted runner.
+### Build and deploy on a self-hosted runner
+
+To avoid GitHub-hosted runner compute, run the same job on your own machine. GitHub Actions still
+coordinates the job; Cloudflare receives the built Workers. This is self-hosted execution, not a
+self-hosted GitHub control plane.
+
+GitHub currently lists [self-hosted runner usage as free](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
+You still pay for your machine, storage, networking, and Cloudflare runtime services. Standard
+GitHub-hosted runners are also free for public repositories, so self-hosting is not always a cost saving.
+
+Use a self-hosted runner only for a **trusted private repository**. GitHub
+[recommends against self-hosted runners for public repositories](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#hardening-for-self-hosted-runners)
+because untrusted workflows can compromise the machine. Do not run PR code on the production runner,
+even without deployment secrets: a persistent compromise can steal credentials from a later job.
+Labels select runners; they are not an access-control boundary. Restrict runner access to trusted
+repositories and workflows, and prefer a clean, single-job ephemeral runner. Use isolated runners
+without production access for any untrusted verification.
+
+To switch the workflow above:
+
+1. [Register a self-hosted runner](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/add-runners)
+   on a dedicated Linux x64 machine with the custom label `cloudflare-deploy`. Keep its runner software
+   current and compatible with the pinned actions. Do not use a personal workstation or retain unrelated
+   credentials on the machine.
+2. Protect `main` and restrict edits to workflows and release scripts. Add approval to the `production`
+   environment where supported by your repository and plan. Environment approval is not runner
+   isolation; trusted build scripts run on the same machine as deployment.
+3. Set `runs-on: [self-hosted, linux, x64, cloudflare-deploy]`. If the machine already has the project's
+   Node and pnpm versions, you can remove the setup steps.
+
+On a persistent machine, step-scoped secrets alone cannot protect against code that has already
+compromised the runner. If the job remains queued, check that the runner is online, has every requested
+label, and is allowed to run this repository's workflow. If it waits for environment approval, inspect
+the `production` environment's rules.
