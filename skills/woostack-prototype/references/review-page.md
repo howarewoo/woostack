@@ -60,7 +60,7 @@ frame at 100% shows only its size. Never scale the phone frame down to make room
 
 A window narrower than the phone frame plus the sidebar, 638 px with the defaults, can't show the
 review page, so the page switches to a small-screen view. It is what a person sees when opening the
-review page or a [share export](../SKILL.md#share-export) on a phone:
+review page or a [published snapshot](../SKILL.md#publish) link on a phone:
 
 - The narrowest frame, normally the phone, fills the screen with no device border, scale, or caption,
   so the app runs at the screen's real size. The other frames are hidden and still follow every
@@ -90,7 +90,7 @@ instead of competing with the designs. Only `app.html` uses the project's look.
 | Ignored keys | Shortcuts do nothing while focus is in an input, textarea, select, or editable content, while Alt, Control, or Meta is held, or when the prototype already handled the key. |
 | URL | Both pages keep `v`, `theme`, `page`, and `motion` in the address without adding history entries; the standalone page keeps other parameters too. `v` holds the variant's id, and a missing or invalid value falls back to the first variant, the system theme, the first page, and the system motion preference. `fire` on the standalone page fires one or more comma-separated states on load. |
 | Scale | The desktop frame scales to the width left after the sidebar and the phone frame, recomputes on resize, and shows the current percentage in its caption. |
-| Frame load | When a frame finishes loading, the review page sends it the current settings, so a frame that can't read them from its address, such as one inside a share export, still matches. |
+| Frame load | When a frame finishes loading, the review page sends it the current settings, so a frame that can't read them from its address, such as one inside a published snapshot, still matches. |
 | Small screens | Below the breakpoint, the narrowest frame fills the screen and the sidebar opens from the Menu button, as in [Small screens](#small-screens). |
 | Semantics | Controls are real buttons with a visible focus ring, and the current choice has `aria-pressed="true"`. Frames have titles naming their viewport. |
 

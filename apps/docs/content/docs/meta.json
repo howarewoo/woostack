@@ -13,6 +13,8 @@
     "recommended-stack",
     "guides/deploy-cloudflare",
     "concepts/repository-rules",
+    "---Collaboration---",
+    "collaboration/share-prototypes",
     "---Agent teams---",
     "[Overview](/docs/agent-teams)",
     "agent-teams/setup",

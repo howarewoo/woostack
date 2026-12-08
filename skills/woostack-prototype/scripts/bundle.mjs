@@ -1,29 +1,14 @@
 #!/usr/bin/env node
-// Share export: inline a static prototype folder (a review page or any static build output) into one
-// self-contained HTML file that opens from an email attachment with no network. No dependencies.
-//
-//   node share-export.mjs <prototype-folder> --name <name> [--out <dir>] [--entry index.html]
-//     [--include <folder-or-glob> ...]
-//     [--snapshot <label>] [--json]
-//
-// Writes <out>/<name>-prototype.html (default out: the folder's parent) and reports its size, the
-// largest assets, what was left out, and whether it is over the 10 MB email target.
-// Exit codes: 0 written, 1 export blocked (nothing written), 2 invalid invocation.
+// Publish's bundling step: inline a static prototype folder (a review page or any static build
+// output) into one self-contained HTML page that fetches nothing, so each published snapshot is a
+// single immutable file. publish.mjs writes it into the Worker folder. No dependencies.
 
 import { createHash } from "node:crypto";
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
 
-export const SIZE_LIMIT = 10 * 1024 * 1024;
+// The largest file Workers static assets serve.
+export const ASSET_LIMIT = 25 * 1024 * 1024;
 
 const MIME = {
   ".avif": "image/avif",
@@ -72,7 +57,7 @@ const TEXT_TYPES = new Set([
   ".xml",
 ]);
 const PAGE_EXT = new Set([".html", ".htm"]);
-// Review-only tooling that never belongs in a share file, besides anything marked data-proto-review-only.
+// Review-only tooling that never belongs in a published snapshot, besides anything marked data-proto-review-only.
 const REVIEW_TOOL = /(?:^|[/\\])axe(?:-core)?(?:\.min)?\.js$/i;
 // Attributes whose remote value would make the page fetch from the network.
 const FETCHING_ATTRS = new Set(["src", "poster", "data", "srcset", "imagesrcset", "background"]);
@@ -90,11 +75,7 @@ const REMOTE_LITERAL = /["'`]((?:https?:)?\/\/[^"'`\s]+)["'`]/g;
 const CSS_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s]*))\s*\)/g;
 const CSS_IMPORT = /@import\s+(?:url\(\s*)?(?:"([^"]*)"|'([^']*)'|([^)"'\s;]+))\s*\)?([^;]*);/g;
 
-// Without scripts, as in some phone previews, the note is the only thing shown, centered so a
-// preview's toolbar can't cover it. With scripts it moves to the top and gains its Got it button.
-const HOW_TO_OPEN = `<div id="share-how-to-open" role="note" aria-label="How to open" style="position:fixed;z-index:2147483647;top:50%;left:16px;right:16px;transform:translateY(-50%);max-width:560px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:14px 16px;border-radius:12px;background:#f2f2f3;color:#151618;border:1px solid #c9cacd;box-shadow:0 4px 16px rgb(0 0 0 / 0.25);font:15px/1.45 system-ui,-apple-system,sans-serif"><p style="margin:0;flex:1 1 280px;color:inherit;font-size:inherit"><strong>How to open:</strong> download this attachment, then open it in a web browser such as Chrome, Safari, Edge or Firefox. It is one file and works without the internet. If a phone shows only this note, or its buttons don't respond, open the file on a computer.</p><button type="button" hidden onclick="this.parentElement.remove()" style="font:inherit;font-weight:600;padding:6px 14px;border:0;border-radius:7px;background:#151618;color:#f2f2f3;cursor:pointer">Got it</button></div><script>(() => { const note = document.getElementById("share-how-to-open"); Object.assign(note.style, { top: "0", left: "0", right: "0", transform: "none", maxWidth: "none", borderRadius: "0", border: "0", borderBottom: "1px solid #c9cacd", padding: "10px 16px", fontSize: "14px" }); note.querySelector("button").hidden = false; })();</script>`;
-
-// Runs first in the share file: pages the prototype frames or opens (such as app.html) live in the
+// Runs first in the bundled page: pages the prototype frames or opens (such as app.html) live in the
 // share-pages data. Frames get them through srcdoc, links and window.open through blob URLs.
 const PAGE_SHIM = `(() => {
   const data = document.getElementById("share-pages");
@@ -266,18 +247,12 @@ const ASSET_SHIM = `(() => {
   }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["src", "srcset", "poster", "style"] });
 })();`;
 
-export class ShareExportError extends Error {
+export class BundleError extends Error {
   constructor(problems) {
-    super(`Share export blocked:\n${problems.map((problem) => `  - ${problem}`).join("\n")}`);
+    super(`Publish blocked:\n${problems.map((problem) => `  - ${problem}`).join("\n")}`);
     this.problems = problems;
   }
 }
-
-const slug = (value) =>
-  String(value)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 
 const escapeScript = (text) => text.replace(/<\/(script)/gi, "<\\/$1").replace(/<!--/g, "<\\!--");
 const escapeStyle = (text) => text.replace(/<\/(style)/gi, "<\\/$1");
@@ -319,7 +294,7 @@ function renderTag(name, attrs, selfClose) {
 
 const attrValue = (attrs, name) => attrs.find((attr) => attr.lower === name)?.value;
 
-function formatBytes(bytes) {
+export function formatBytes(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
@@ -347,23 +322,18 @@ function groupByFolder(items) {
   return [...groups.values()].sort((a, b) => b.bytes - a.bytes);
 }
 
-export function exportPrototype({
+export function bundlePrototype({
   source,
-  name,
-  out,
   entry = "index.html",
   snapshot,
   include = [],
   now = new Date(),
 }) {
   if (!source) throw new TypeError("source folder is required");
-  if (!name || !slug(name)) throw new TypeError("name is required");
   const root = realpathSync(path.resolve(source));
   if (!statSync(root).isDirectory()) throw new TypeError(`${source} is not a folder`);
   const entryFile = path.join(root, entry);
-  if (!existsSync(entryFile)) throw new ShareExportError([`no ${entry} in ${root}`]);
-  const outDir = path.resolve(out ?? path.dirname(root));
-  const outFile = path.join(outDir, `${slug(name)}-prototype.html`);
+  if (!existsSync(entryFile)) throw new BundleError([`no ${entry} in ${root}`]);
 
   const problems = [];
   const warnings = [];
@@ -556,14 +526,13 @@ export function exportPrototype({
       .join(", ");
   }
 
-  function processHtml(html, file, isEntry) {
+  function processHtml(html, file) {
     const dir = path.dirname(file);
     const label = rel(file);
     corpus.push(html);
     let output = "";
     let index = 0;
     let sawHead = false;
-    let sawBody = false;
 
     const reviewOnly = (attrs, ref) =>
       attrs.some((attr) => attr.lower === "data-proto-review-only") ||
@@ -698,10 +667,6 @@ export function exportPrototype({
         sawHead = true;
         result += "\u0000SHARE_HEAD\u0000";
       }
-      if (isEntry && tag === "body" && !sawBody) {
-        sawBody = true;
-        result += HOW_TO_OPEN;
-      }
       return result;
     }
 
@@ -750,12 +715,11 @@ export function exportPrototype({
         /^(\s*<!doctype[^>]*>)?/i,
         (doctype) => `${doctype}\u0000SHARE_HEAD\u0000`,
       );
-    if (isEntry && !sawBody) output += HOW_TO_OPEN;
     return output;
   }
 
   const entryHtml = read(entryFile).toString("utf8");
-  let html = processHtml(entryHtml, entryFile, true);
+  let html = processHtml(entryHtml, entryFile);
   const pageHtml = {};
   const done = new Set();
   for (
@@ -765,7 +729,7 @@ export function exportPrototype({
   ) {
     for (const [key, file] of pending) {
       done.add(key);
-      pageHtml[key] = processHtml(read(file).toString("utf8"), file, false);
+      pageHtml[key] = processHtml(read(file).toString("utf8"), file);
       use(file, read(file).length);
     }
   }
@@ -795,9 +759,7 @@ export function exportPrototype({
   if (patterns.length) {
     const files = walk(root).map((file) => realpathSync(file));
     for (const { pattern, test } of patterns) {
-      const matched = files.filter(
-        (file) => test(rel(file)) && file !== entryFile && file !== outFile,
-      );
+      const matched = files.filter((file) => test(rel(file)) && file !== entryFile);
       if (!matched.length) warnings.push(`--include ${pattern} matched no files`);
       for (const file of matched) {
         const key = rel(file);
@@ -821,7 +783,7 @@ export function exportPrototype({
   };
   for (const key of Object.keys(pageHtml))
     pageHtml[key] = pageHtml[key].replace("\u0000SHARE_HEAD\u0000", assetShim(key));
-  if (problems.length) throw new ShareExportError([...new Set(problems)]);
+  if (problems.length) throw new BundleError([...new Set(problems)]);
 
   const hash = createHash("sha256");
   for (const file of [...included.keys()].sort())
@@ -843,12 +805,11 @@ export function exportPrototype({
   }
   html = html.replace("\u0000SHARE_HEAD\u0000", head);
 
-  writeFileSync(outFile, html);
   const bytes = Buffer.byteLength(html);
   const usedFiles = new Set(included.keys());
   const unused = walk(root)
     .map((file) => realpathSync(file))
-    .filter((file) => !usedFiles.has(file) && !leftOut.has(file) && file !== outFile)
+    .filter((file) => !usedFiles.has(file) && !leftOut.has(file))
     .map((file) => ({ path: rel(file), bytes: statSync(file).size }))
     .sort((a, b) => b.bytes - a.bytes);
   const text = corpus.join("\n");
@@ -866,9 +827,9 @@ export function exportPrototype({
         ),
   }));
   return {
-    file: outFile,
+    html,
     bytes,
-    overLimit: bytes > SIZE_LIMIT,
+    overLimit: bytes > ASSET_LIMIT,
     snapshot: { label: snapshotLabel, sha256: digest, exported: stamp },
     pages: Object.keys(pageHtml),
     assets: [...assets.values()]
@@ -894,11 +855,12 @@ export function exportPrototype({
   };
 }
 
-export function formatReport(report) {
-  const lines = [`Wrote ${report.file} (${formatBytes(report.bytes)})`];
-  lines.push(
-    `Snapshot: ${report.snapshot.label}, sha256 ${report.snapshot.sha256}, exported ${report.snapshot.exported}`,
-  );
+// The bundle's details: pages inside, largest assets and folders, what was left out, and files
+// nothing refers to, grouped by folder.
+export function formatBundleReport(report) {
+  const lines = [
+    `Snapshot file: ${formatBytes(report.bytes)}, sha256 ${report.snapshot.sha256}, bundled ${report.snapshot.exported}`,
+  ];
   if (report.pages.length) lines.push(`Pages inside: ${report.pages.join(", ")}`);
   if (report.assets.length) {
     lines.push("Largest assets (approximate bytes each adds):");
@@ -925,12 +887,10 @@ export function formatReport(report) {
   }
   if (report.overLimit) {
     lines.push(
-      `Over 10 MB: email services may refuse it (Gmail allows 25 MB; many work accounts allow less). Nothing was left out.`,
+      `Over 25 MiB, the largest file a Worker serves, so nothing was published. Nothing was left out.`,
       "To shrink it, offer to use fewer pictures, compress or resize the largest images to their displayed size",
-      "(for example as WebP or JPEG), or keep only the font files in use. Then export again.",
+      "(for example as WebP or JPEG), or keep only the font files in use. Then publish again.",
     );
-  } else {
-    lines.push("Under the 10 MB email target.");
   }
   for (const item of report.removed) lines.push(`Left out: ${item.path} (${item.reason})`);
   if (report.unused.length) {
@@ -940,54 +900,13 @@ export function formatReport(report) {
     );
     for (const group of report.unusedFolders) {
       lines.push(
-        `  ${formatBytes(group.bytes).padStart(10)}  ${group.folder === "." ? "(top folder)" : `${group.folder}/`}, ${group.files} files${group.suggestInclude ? `  <- scripts mention this folder; if the prototype builds paths into it, export again with --include ${group.folder}/` : ""}`,
+        `  ${formatBytes(group.bytes).padStart(10)}  ${group.folder === "." ? "(top folder)" : `${group.folder}/`}, ${group.files} files${group.suggestInclude ? `  <- scripts mention this folder; if the prototype builds paths into it, publish again with --include ${group.folder}/` : ""}`,
       );
     }
     lines.push(
-      "Files the prototype finds by building paths at run time load only when exported with --include <folder>.",
+      "Files the prototype finds by building paths at run time load only when published with --include <folder>.",
     );
   }
   for (const warning of report.warnings) lines.push(`Check: ${warning}`);
   return lines.join("\n");
-}
-
-function main(argv) {
-  let args;
-  try {
-    args = parseArgs({
-      args: argv,
-      allowPositionals: true,
-      options: {
-        name: { type: "string" },
-        out: { type: "string" },
-        entry: { type: "string" },
-        snapshot: { type: "string" },
-        include: { type: "string", multiple: true },
-        json: { type: "boolean" },
-        help: { type: "boolean", short: "h" },
-      },
-    });
-  } catch (error) {
-    console.error(error.message);
-    return 2;
-  }
-  const { values, positionals } = args;
-  if (values.help || positionals.length !== 1 || !values.name) {
-    console.error(
-      "Usage: node share-export.mjs <prototype-folder> --name <name> [--out <dir>] [--entry index.html] [--snapshot <label>] [--include <folder-or-glob> ...] [--json]",
-    );
-    return values.help ? 0 : 2;
-  }
-  try {
-    const report = exportPrototype({ source: positionals[0], ...values });
-    console.log(values.json ? JSON.stringify(report, null, 2) : formatReport(report));
-    return 0;
-  } catch (error) {
-    console.error(error.message);
-    return error instanceof ShareExportError ? 1 : 2;
-  }
-}
-
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exitCode = main(process.argv.slice(2));
 }
