@@ -309,8 +309,10 @@ secrets or personal data, or commit secrets or generated app files.
 Run screenshot-driven comparison and acceptance passes in a fresh-context subagent or delegated
 agent when the harness provides one. Give it the URLs or app state, reference images, sizes, themes,
 and states. It captures, compares, and returns a table: item, matched / deviation / unmet, evidence
-path. Read only the captures it flags. When the harness has none, run the passes in the main
-context, read only the flagged captures, and capture one at a time. Run passes one at a time when
+path. For a comparison or acceptance check, the fresh-context pass takes the screenshots; the main
+agent doesn't take its own. It captures only to debug a deviation the pass flagged, at most 5 per
+round, and reads only the captures the pass flags. When the harness has none, run the passes in the
+main context, read only the flagged captures, and capture one at a time. Run passes one at a time when
 they share one simulator or emulator; native checks such as adb, axe, and simctl share one device.
 Read a capture only in a later message than the command that writes it.
 

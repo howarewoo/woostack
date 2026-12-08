@@ -78,7 +78,9 @@ observed comparison, and evidence in the existing acceptance checklist or verifi
 Exercise transitions and use short recordings where motion matters. Refresh affected comparisons
 after fixes, reusing evidence that still applies. The assistant runs screenshot comparison and
 acceptance passes in a fresh-context subagent when the harness provides one, which returns a matched,
-deviation, or unmet result with an evidence path for each item, then reviews the captures it flags.
+deviation, or unmet result with an evidence path for each item. The pass takes those screenshots; the
+assistant captures only to debug a flagged deviation, at most 5 per round, and reviews only the
+captures the pass flags.
 
 For example, a rest timer can preserve adjustment, expiry, cancellation, and persistence while adopting
 the approved floating panel. Fidelity also covers its anchoring, countdown typography, controls, and
