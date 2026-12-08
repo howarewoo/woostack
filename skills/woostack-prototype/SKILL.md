@@ -202,8 +202,10 @@ terms:
 - **iPhone simulator, iOS 27, Files app:** tapping the file opens a Quick Look preview that runs no
   scripts, so only the note appears, fully readable. Files offered no way to open the file in
   Safari: Open With listed no apps, and the share sheet listed none.
-- **Real iPhone, Mail attachment:** not yet tested. Until it is, assume the preview behaves like
-  Files and that the recipient needs a computer.
+- **Real iPhone, Mail attachment:** Mail's attachment preview shows only the "How to open" note,
+  because scripts don't run there, matching the simulator's Quick Look. Whether sharing the file to
+  Safari, or saving it to Files and opening it in Safari, runs the app is not yet confirmed on a real
+  device. The guidance stays the same: open the file on a computer.
 - **Opened in a phone browser:** the app fills the screen and every control works from the Menu
   button, as checked in Safari 27 on an iPhone simulator. The simulator's Safari can't open a file
   from disk, so that check loaded the same file from a local address.
