@@ -170,7 +170,7 @@ const ASSET_SHIM = `(() => {
     const text = value.trim();
     if (!text || /^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(text)) return null;
     let key;
-    try { key = decodeURIComponent(new URL(text, "https://share.invalid/").pathname.slice(1)); } catch { return null; }
+    try { key = decodeURIComponent(new URL(text, SHARE_BASE).pathname.slice(1)); } catch { return null; }
     return Object.hasOwn(assets, key) ? key : null;
   };
   const uri = (value) => {
@@ -812,9 +812,15 @@ export function exportPrototype({
     }
   }
   const hasAssets = Object.keys(shareAssets).length > 0;
-  const assetShim = hasAssets ? `<script>${ASSET_SHIM}</script>` : "";
+  // Each page resolves built paths from its own folder, as a browser would.
+  const assetShim = (pageKey) => {
+    if (!hasAssets) return "";
+    const folder = path.posix.dirname(pageKey);
+    const base = `https://share.invalid/${folder === "." ? "" : `${encodeURI(folder)}/`}`;
+    return `<script>${ASSET_SHIM.replace("SHARE_BASE", JSON.stringify(base))}</script>`;
+  };
   for (const key of Object.keys(pageHtml))
-    pageHtml[key] = pageHtml[key].replace("\u0000SHARE_HEAD\u0000", assetShim);
+    pageHtml[key] = pageHtml[key].replace("\u0000SHARE_HEAD\u0000", assetShim(key));
   if (problems.length) throw new ShareExportError([...new Set(problems)]);
 
   const hash = createHash("sha256");
@@ -833,7 +839,7 @@ export function exportPrototype({
   }
   if (hasAssets) {
     const json = JSON.stringify(shareAssets).replace(/</g, "\\u003c");
-    head += `<script type="application/json" id="share-assets">${json}</script><script>window.__shareAssets = JSON.parse(document.getElementById("share-assets").textContent);</script>${assetShim}`;
+    head += `<script type="application/json" id="share-assets">${json}</script><script>window.__shareAssets = JSON.parse(document.getElementById("share-assets").textContent);</script>${assetShim(rel(entryFile))}`;
   }
   html = html.replace("\u0000SHARE_HEAD\u0000", head);
 

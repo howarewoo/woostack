@@ -249,6 +249,26 @@ test("paths built at run time load from folders named with --include", async (t)
   );
 });
 
+test("included assets resolve from the folder of the page that builds the path", async (t) => {
+  const { source } = await makeFolder(t, {
+    "index.html":
+      '<!doctype html><html><head></head><body><iframe src="screens/board.html"></iframe></body></html>',
+    "screens/board.html":
+      '<!doctype html><html><head></head><body><script>const s = "cat"; document.body.innerHTML = `<img src="symbols/${s}.svg">`;</script></body></html>',
+    "screens/symbols/cat.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  });
+  const report = exportPrototype({ source, name: "nested", include: ["screens/symbols/"] });
+  const html = await readFile(report.file, "utf8");
+  const assets = JSON.parse(
+    /<script type="application\/json" id="share-assets">([\s\S]*?)<\/script>/.exec(html)[1],
+  );
+  assert.deepEqual(Object.keys(assets), ["screens/symbols/cat.svg"]);
+  const entryShim = html.slice(html.indexOf('id="share-assets"'));
+  assert.match(entryShim, /new URL\(text, "https:\/\/share\.invalid\/"\)/);
+  const board = sharePages(html)["screens/board.html"];
+  assert.match(board, /new URL\(text, "https:\/\/share\.invalid\/screens\/"\)/);
+});
+
 test("the report groups files nothing refers to by folder with counts and sizes", () => {
   const text = formatReport({
     file: "/tmp/x-prototype.html",
