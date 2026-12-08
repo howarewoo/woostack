@@ -130,7 +130,10 @@ test("only referenced assets go in, review-only tooling stays out, and both are 
     report.unused.map((item) => item.path),
     ["img/unused.png"],
   );
-  assert.match(formatReport(report), /Not included, because nothing refers to them: 1 files/);
+  assert.match(
+    formatReport(report),
+    /Not included, because nothing refers to them by full path: 1 files, 2\.0 KB, by folder:\n +2\.0 KB {2}img\/, 1 files\n/,
+  );
 });
 
 test("network resources block the export with a reason and write nothing", async (t) => {
@@ -188,6 +191,107 @@ test("static build output with root-relative module chunks inlines into one file
   );
   assert.match(html, /<link rel="icon" href="data:image\/svg\+xml;charset=utf-8,/);
   assert.doesNotMatch(html, /modulepreload|\/assets\//);
+  assert.deepEqual(report.unused, []);
+});
+
+test("paths built at run time load from folders named with --include", async (t) => {
+  const files = {
+    "index.html":
+      '<!doctype html><html><head><script src="js/app.js"></script></head><body><div id="board"></div></body></html>',
+    "js/app.js": [
+      "const symSrc = (s) => `symbols/${s}.svg`;",
+      'document.getElementById("board").innerHTML = ["cat", "dog"].map((s) => `<img src="${symSrc(s)}" alt="">`).join("");',
+      "fetch(`data/${'words'}.json`);",
+    ].join("\n"),
+    "symbols/cat.svg": '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>',
+    "symbols/dog.svg": '<svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="4"/></svg>',
+    "data/words.json": '["hi"]',
+    "screenshots/board.png": PNG,
+  };
+  const { source } = await makeFolder(t, files);
+
+  const plain = exportPrototype({ source, name: "plain" });
+  assert.equal(plain.included.files, 0);
+  const symbols = plain.unusedFolders.find((group) => group.folder === "symbols");
+  assert.deepEqual(
+    { files: symbols.files, suggest: symbols.suggestInclude },
+    { files: 2, suggest: true },
+  );
+  assert.equal(
+    plain.unusedFolders.find((group) => group.folder === "screenshots").suggestInclude,
+    false,
+  );
+  assert.match(formatReport(plain), /symbols\/, 2 files .*--include symbols\//);
+
+  const report = exportPrototype({ source, name: "board", include: ["symbols/", "data/*.json"] });
+  const html = await readFile(report.file, "utf8");
+  const assets = JSON.parse(
+    /<script type="application\/json" id="share-assets">([\s\S]*?)<\/script>/.exec(html)[1],
+  );
+  assert.deepEqual(Object.keys(assets).sort(), [
+    "data/words.json",
+    "symbols/cat.svg",
+    "symbols/dog.svg",
+  ]);
+  assert.deepEqual(assets["symbols/cat.svg"], { m: "image/svg+xml", t: files["symbols/cat.svg"] });
+  assert.match(html, /__shareAssets/);
+  assert.match(html, /patch\(Element\.prototype, "innerHTML", swapHtml\)/);
+  assert.match(html, /window\.fetch = function/);
+  assert.equal(report.included.files, 3);
+  assert.deepEqual(
+    report.unusedFolders.map((group) => group.folder),
+    ["screenshots"],
+  );
+  assert.match(formatReport(report), /Included for paths built at run time: 3 files/);
+  assert.match(
+    exportPrototype({ source, name: "none", include: ["missing/"] }).warnings.join("\n"),
+    /--include missing\/ matched no files/,
+  );
+});
+
+test("the report groups files nothing refers to by folder with counts and sizes", () => {
+  const text = formatReport({
+    file: "/tmp/x-prototype.html",
+    bytes: 2048,
+    overLimit: false,
+    snapshot: { label: "x", sha256: "abc", exported: "now" },
+    pages: [],
+    assets: [],
+    assetFolders: [],
+    included: { files: 0, folders: [] },
+    removed: [],
+    unused: [
+      { path: "shots/a.png", bytes: 3 * 1024 * 1024 },
+      { path: "shots/b.png", bytes: 1024 * 1024 },
+      { path: "pics/c.svg", bytes: 2048 },
+    ],
+    unusedFolders: [
+      { folder: "shots", files: 2, bytes: 4 * 1024 * 1024, suggestInclude: false },
+      { folder: "pics", files: 1, bytes: 2048, suggestInclude: true },
+    ],
+    warnings: [],
+  });
+  assert.match(text, /nothing refers to them by full path: 3 files, 4\.00 MB, by folder:/);
+  assert.match(text, / 4\.00 MB {2}shots\/, 2 files\n/);
+  assert.match(
+    text,
+    / 2\.0 KB {2}pics\/, 1 files {2}<- scripts mention this folder.*--include pics\//,
+  );
+});
+
+test("classic scripts resolve paths from the page, modules from their own folder", async (t) => {
+  const { source } = await makeFolder(t, {
+    "index.html":
+      '<!doctype html><html><head><script src="js/app.js"></script><script type="module" src="js/mod.js"></script></head><body></body></html>',
+    "js/app.js": 'const img = new Image(); img.src = "img/a.png";',
+    "js/mod.js": 'export const logo = new URL("logo.svg", import.meta.url).href;',
+    "js/logo.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    "img/a.png": PNG,
+  });
+  const report = exportPrototype({ source, name: "paths" });
+  const html = await readFile(report.file, "utf8");
+  assert.match(html, /img\.src = "data:image\/png;base64,/);
+  assert.match(html, /new URL\("data:image\/svg\+xml;charset=utf-8,/);
   assert.deepEqual(report.unused, []);
 });
 

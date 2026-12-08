@@ -3,6 +3,7 @@
 // self-contained HTML file that opens from an email attachment with no network. No dependencies.
 //
 //   node share-export.mjs <prototype-folder> --name <name> [--out <dir>] [--entry index.html]
+//     [--include <folder-or-glob> ...]
 //     [--snapshot <label>] [--json]
 //
 // Writes <out>/<name>-prototype.html (default out: the folder's parent) and reports its size, the
@@ -151,6 +152,120 @@ const PAGE_SHIM = `(() => {
   else start();
 })();`;
 
+// Runs first in every page when --include named folders: files the prototype finds by building
+// paths at run time live in the share-assets data, and these patches swap such a path for its data
+// URI in image sources, HTML strings, inline styles set from scripts, and fetch.
+const ASSET_SHIM = `(() => {
+  let assets = null;
+  for (let w = window; ; w = w.parent) {
+    try { if (w.__shareAssets) { assets = w.__shareAssets; break; } } catch { break; }
+    if (w === w.parent) break;
+  }
+  try { assets = assets || (window.opener && window.opener.__shareAssets); } catch { /* No opener. */ }
+  if (!assets) return;
+  window.__shareAssets = assets;
+  const cache = new Map();
+  const keyOf = (value) => {
+    if (typeof value !== "string") return null;
+    const text = value.trim();
+    if (!text || /^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(text)) return null;
+    let key;
+    try { key = decodeURIComponent(new URL(text, "https://share.invalid/").pathname.slice(1)); } catch { return null; }
+    return Object.hasOwn(assets, key) ? key : null;
+  };
+  const uri = (value) => {
+    const key = keyOf(value);
+    if (key === null) return null;
+    if (!cache.has(key)) {
+      const a = assets[key];
+      cache.set(key, a.b !== undefined ? "data:" + a.m + ";base64," + a.b : "data:" + a.m + ";charset=utf-8," + encodeURIComponent(a.t));
+    }
+    return cache.get(key);
+  };
+  const swap = (value) => uri(value) ?? value;
+  const swapSrcset = (value) => /data:/.test(value) ? value : String(value).split(",").map((part) => {
+    const [url, ...rest] = part.trim().split(/\\s+/);
+    return [swap(url), ...rest].join(" ");
+  }).join(", ");
+  const swapCss = (value) => String(value).replace(/url\\(\\s*(["']?)([^"')]+)\\1\\s*\\)/g, (whole, quote, url) => {
+    const data = uri(url);
+    return data ? 'url("' + data + '")' : whole;
+  });
+  const swapHtml = (html) => String(html)
+    .replace(/(\\s(?:src|poster|href|data-src)\\s*=\\s*)(["'])([^"']*)\\2/gi, (whole, name, quote, value) => {
+      const data = uri(value);
+      return data ? name + quote + data + quote : whole;
+    })
+    .replace(/(\\ssrcset\\s*=\\s*)(["'])([^"']*)\\2/gi, (whole, name, quote, value) => name + quote + swapSrcset(value) + quote)
+    .replace(/url\\(\\s*(&quot;|["']?)([^"')&]+)\\1\\s*\\)/g, (whole, quote, url) => {
+      const data = uri(url);
+      return data ? "url(" + quote + data + quote + ")" : whole;
+    });
+  const patch = (proto, prop, change) => {
+    const desc = proto && Object.getOwnPropertyDescriptor(proto, prop);
+    if (!desc || !desc.set) return;
+    Object.defineProperty(proto, prop, { ...desc, set(value) { desc.set.call(this, change(value)); } });
+  };
+  for (const proto of [HTMLImageElement.prototype, HTMLSourceElement.prototype]) {
+    patch(proto, "src", swap);
+    patch(proto, "srcset", swapSrcset);
+  }
+  patch(HTMLMediaElement.prototype, "src", swap);
+  patch(HTMLVideoElement.prototype, "poster", swap);
+  patch(Element.prototype, "innerHTML", swapHtml);
+  patch(Element.prototype, "outerHTML", swapHtml);
+  const insertAdjacentHTML = Element.prototype.insertAdjacentHTML;
+  Element.prototype.insertAdjacentHTML = function (where, html) { return insertAdjacentHTML.call(this, where, swapHtml(html)); };
+  const setAttribute = Element.prototype.setAttribute;
+  Element.prototype.setAttribute = function (name, value) {
+    const lower = String(name).toLowerCase();
+    if (lower === "srcset") value = swapSrcset(value);
+    else if (lower === "style") value = swapCss(value);
+    else if (lower === "src" || lower === "poster" || (lower === "href" && !(this instanceof HTMLAnchorElement))) value = swap(String(value));
+    return setAttribute.call(this, name, value);
+  };
+  const style = CSSStyleDeclaration.prototype;
+  for (const prop of ["background", "backgroundImage", "cssText"]) {
+    for (let proto = Object.getPrototypeOf(document.documentElement.style); proto; proto = Object.getPrototypeOf(proto)) {
+      if (Object.getOwnPropertyDescriptor(proto, prop)) { patch(proto, prop, swapCss); break; }
+    }
+  }
+  const setProperty = style.setProperty;
+  style.setProperty = function (name, value, priority) { return setProperty.call(this, name, value == null ? value : swapCss(value), priority); };
+  const fetchOriginal = window.fetch;
+  if (fetchOriginal) {
+    window.fetch = function (input, init) {
+      const key = keyOf(typeof input === "string" ? input : input instanceof URL ? input.href : null);
+      if (key === null) return fetchOriginal.call(this, input, init);
+      const a = assets[key];
+      const body = a.b !== undefined ? Uint8Array.from(atob(a.b), (c) => c.charCodeAt(0)) : a.t;
+      return Promise.resolve(new Response(body, { status: 200, headers: { "content-type": a.m } }));
+    };
+  }
+  const fix = (el) => {
+    if (!(el instanceof Element)) return;
+    for (const name of ["src", "poster"]) {
+      const value = el.getAttribute(name);
+      if (value && uri(value)) setAttribute.call(el, name, uri(value));
+    }
+    const srcset = el.getAttribute("srcset");
+    if (srcset && swapSrcset(srcset) !== srcset) setAttribute.call(el, "srcset", swapSrcset(srcset));
+    // Some engines expose no style property setters to patch; catch url() in the style attribute.
+    const css = el.getAttribute("style");
+    if (css && css.includes("url(") && swapCss(css) !== css) setAttribute.call(el, "style", swapCss(css));
+  };
+  new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === "attributes") fix(record.target);
+      for (const node of record.addedNodes) {
+        if (!(node instanceof Element)) continue;
+        fix(node);
+        for (const el of node.querySelectorAll("[src], [srcset], [poster], [style]")) fix(el);
+      }
+    }
+  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["src", "srcset", "poster", "style"] });
+})();`;
+
 export class ShareExportError extends Error {
   constructor(problems) {
     super(`Share export blocked:\n${problems.map((problem) => `  - ${problem}`).join("\n")}`);
@@ -220,12 +335,25 @@ function walk(dir, files = []) {
   return files;
 }
 
+function groupByFolder(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const folder = path.posix.dirname(item.path);
+    const group = groups.get(folder) ?? { folder, files: 0, bytes: 0 };
+    group.files += 1;
+    group.bytes += item.bytes;
+    groups.set(folder, group);
+  }
+  return [...groups.values()].sort((a, b) => b.bytes - a.bytes);
+}
+
 export function exportPrototype({
   source,
   name,
   out,
   entry = "index.html",
   snapshot,
+  include = [],
   now = new Date(),
 }) {
   if (!source) throw new TypeError("source folder is required");
@@ -244,6 +372,7 @@ export function exportPrototype({
   const included = new Map(); // absolute file -> Buffer, for the snapshot hash
   const uris = new Map();
   const texts = new Map();
+  const corpus = []; // script and page text, to spot folder names used to build paths
   const active = new Set();
   const pages = new Map(); // key -> absolute file
   const leftOut = new Set(); // review-only and loading-hint files, reported as removed
@@ -301,9 +430,13 @@ export function exportPrototype({
     }
   }
 
-  function dataUri(file, from) {
-    if (uris.has(file)) {
-      const uri = uris.get(file);
+  // ctx carries the loading page's folder and whether scripts run as modules, for script paths.
+  function dataUri(file, from, ctx = { pageDir: path.dirname(from), module: false }) {
+    const ext = path.extname(file).toLowerCase();
+    const isJs = ext === ".js" || ext === ".mjs";
+    const key = isJs ? `${file}\0${ctx.pageDir}\0${ctx.module}` : file;
+    if (uris.has(key)) {
+      const uri = uris.get(key);
       use(file, assetBytes(file));
       return uri;
     }
@@ -314,18 +447,17 @@ export function exportPrototype({
       return "";
     }
     active.add(file);
-    const ext = path.extname(file).toLowerCase();
     const mime = MIME[ext] ?? "application/octet-stream";
     let uri;
     if (ext === ".css")
       uri = `data:text/css;charset=utf-8,${encodeURIComponent(processCss(read(file).toString("utf8"), file))}`;
     else if (ext === ".js" || ext === ".mjs")
-      uri = `data:text/javascript;charset=utf-8,${encodeURIComponent(processJs(file))}`;
+      uri = `data:text/javascript;charset=utf-8,${encodeURIComponent(processJs(file, ctx))}`;
     else if (TEXT_TYPES.has(ext))
       uri = `data:${mime};charset=utf-8,${encodeURIComponent(read(file).toString("utf8"))}`;
     else uri = `data:${mime};base64,${read(file).toString("base64")}`;
     active.delete(file);
-    uris.set(file, uri);
+    uris.set(key, uri);
     use(file, assetBytes(file));
     return uri;
   }
@@ -336,9 +468,13 @@ export function exportPrototype({
     return TEXT_TYPES.has(path.extname(file).toLowerCase()) ? size : Math.ceil(size / 3) * 4;
   }
 
-  function processJsText(text, file) {
+  // Classic scripts resolve paths from the page, falling back to the script's folder; module
+  // specifiers and new URL(x, import.meta.url) resolve from the script, falling back to the page.
+  function processJsText(text, file, ctx = { pageDir: path.dirname(file), module: false }) {
     const dir = path.dirname(file);
-    findPages(text, dir);
+    const dirs = ctx.module ? [dir, ctx.pageDir] : [ctx.pageDir, dir];
+    corpus.push(text);
+    findPages(text, ctx.pageDir);
     for (const [, url] of text.matchAll(REMOTE_LITERAL)) {
       if (!/^\/\/\s/.test(url))
         warnings.push(
@@ -346,18 +482,19 @@ export function exportPrototype({
         );
     }
     return text.replace(PATH_LITERAL, (whole, quote, ref, suffix = "") => {
-      const found = resolve(ref, dir);
+      const found = dirs.map((from) => resolve(ref, from)).find((item) => item.file) ?? {};
       if (!found.file || found.file === file) return whole;
       if (PAGE_EXT.has(path.extname(found.file).toLowerCase())) return whole;
       if (REVIEW_TOOL.test(found.file)) return whole;
       const hash = suffix.startsWith("#") ? suffix : "";
-      return `${quote}${dataUri(found.file, file)}${hash}${quote}`;
+      return `${quote}${dataUri(found.file, file, ctx)}${hash}${quote}`;
     });
   }
 
-  function processJs(file) {
-    if (!texts.has(file)) texts.set(file, processJsText(read(file).toString("utf8"), file));
-    return texts.get(file);
+  function processJs(file, ctx) {
+    const key = `${file}\0${ctx.pageDir}\0${ctx.module}`;
+    if (!texts.has(key)) texts.set(key, processJsText(read(file).toString("utf8"), file, ctx));
+    return texts.get(key);
   }
 
   function processCss(text, file, seen = new Set([file])) {
@@ -422,6 +559,7 @@ export function exportPrototype({
   function processHtml(html, file, isEntry) {
     const dir = path.dirname(file);
     const label = rel(file);
+    corpus.push(html);
     let output = "";
     let index = 0;
     let sawHead = false;
@@ -442,8 +580,10 @@ export function exportPrototype({
         });
         return "";
       }
+      const isModule = (attrValue(attrs, "type") ?? "").toLowerCase() === "module";
+      const ctx = { pageDir: dir, module: isModule };
       if (src === undefined)
-        return `${renderTag("script", attrs)}${escapeScript(processJsText(content, file))}</script>`;
+        return `${renderTag("script", attrs)}${escapeScript(processJsText(content, file, ctx))}</script>`;
       const found = resolve(src, dir);
       if (found.remote) {
         network(label, found.remote);
@@ -457,12 +597,11 @@ export function exportPrototype({
       const kept = attrs.filter(
         (attr) => !["src", "integrity", "crossorigin", "async"].includes(attr.lower),
       );
-      const isModule = (attrValue(attrs, "type") ?? "").toLowerCase() === "module";
       if (!isModule && attrs.some((attr) => attr.lower === "defer")) {
         // Keep deferred classic scripts deferred: an inline script would run before the page is parsed.
-        return `${renderTag("script", [...kept, { name: "src", value: dataUri(found.file, file), changed: true }])}</script>`;
+        return `${renderTag("script", [...kept, { name: "src", value: dataUri(found.file, file, ctx), changed: true }])}</script>`;
       }
-      const code = processJs(found.file);
+      const code = processJs(found.file, ctx);
       use(found.file, read(found.file).length);
       return `${renderTag(
         "script",
@@ -555,7 +694,7 @@ export function exportPrototype({
         return { ...attr, value: dataUri(found.file, file) + found.hash, changed: true };
       });
       let result = changed ? renderTag(name, next, selfClose) : raw;
-      if (isEntry && tag === "head" && !sawHead) {
+      if (tag === "head" && !sawHead) {
         sawHead = true;
         result += "\u0000SHARE_HEAD\u0000";
       }
@@ -606,7 +745,7 @@ export function exportPrototype({
       output += tag === "link" ? link(attrs, raw) : element(name, attrs, Boolean(slash), raw);
     }
 
-    if (isEntry && !sawHead)
+    if (!sawHead)
       output = output.replace(
         /^(\s*<!doctype[^>]*>)?/i,
         (doctype) => `${doctype}\u0000SHARE_HEAD\u0000`,
@@ -630,6 +769,52 @@ export function exportPrototype({
       use(file, read(file).length);
     }
   }
+  // Files under --include folders or globs go into a path-to-data map that ASSET_SHIM resolves.
+  const patterns = [include]
+    .flat()
+    .filter(Boolean)
+    .map((pattern) => {
+      const clean = String(pattern).replace(/^\.\//, "").replace(/\\/g, "/");
+      const full = path.join(root, clean);
+      if (!/[*?]/.test(clean) && existsSync(full) && statSync(full).isDirectory())
+        return { pattern, test: (relPath) => relPath.startsWith(`${clean.replace(/\/+$/, "")}/`) };
+      const source = clean
+        .replace(/\/+$/, "/**")
+        .split("**")
+        .map((part) =>
+          part
+            .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+            .replace(/\*/g, "[^/]*")
+            .replace(/\?/g, "[^/]"),
+        )
+        .join(".*");
+      const regex = new RegExp(`^${source}$`);
+      return { pattern, test: (relPath) => regex.test(relPath) };
+    });
+  const shareAssets = {};
+  if (patterns.length) {
+    const files = walk(root).map((file) => realpathSync(file));
+    for (const { pattern, test } of patterns) {
+      const matched = files.filter(
+        (file) => test(rel(file)) && file !== entryFile && file !== outFile,
+      );
+      if (!matched.length) warnings.push(`--include ${pattern} matched no files`);
+      for (const file of matched) {
+        const key = rel(file);
+        if (shareAssets[key]) continue;
+        const ext = path.extname(file).toLowerCase();
+        const mime = MIME[ext] ?? "application/octet-stream";
+        shareAssets[key] = TEXT_TYPES.has(ext)
+          ? { m: mime, t: read(file).toString("utf8") }
+          : { m: mime, b: read(file).toString("base64") };
+        use(file, assetBytes(file));
+      }
+    }
+  }
+  const hasAssets = Object.keys(shareAssets).length > 0;
+  const assetShim = hasAssets ? `<script>${ASSET_SHIM}</script>` : "";
+  for (const key of Object.keys(pageHtml))
+    pageHtml[key] = pageHtml[key].replace("\u0000SHARE_HEAD\u0000", assetShim);
   if (problems.length) throw new ShareExportError([...new Set(problems)]);
 
   const hash = createHash("sha256");
@@ -646,6 +831,10 @@ export function exportPrototype({
     const json = JSON.stringify(pageHtml).replace(/</g, "\\u003c");
     head += `<script type="application/json" id="share-pages">${json}</script><script>${PAGE_SHIM}</script>`;
   }
+  if (hasAssets) {
+    const json = JSON.stringify(shareAssets).replace(/</g, "\\u003c");
+    head += `<script type="application/json" id="share-assets">${json}</script><script>window.__shareAssets = JSON.parse(document.getElementById("share-assets").textContent);</script>${assetShim}`;
+  }
   html = html.replace("\u0000SHARE_HEAD\u0000", head);
 
   writeFileSync(outFile, html);
@@ -656,6 +845,20 @@ export function exportPrototype({
     .filter((file) => !usedFiles.has(file) && !leftOut.has(file) && file !== outFile)
     .map((file) => ({ path: rel(file), bytes: statSync(file).size }))
     .sort((a, b) => b.bytes - a.bytes);
+  const text = corpus.join("\n");
+  const unusedFolders = groupByFolder(unused).map((group) => ({
+    ...group,
+    // A folder named in a path that a script builds, such as `symbols/${name}` or "img/" + name.
+    suggestInclude:
+      group.folder !== "." &&
+      group.folder
+        .split("/")
+        .some((segment) =>
+          new RegExp(
+            `(?:^|[^\\w.-])${segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:\\$\\{|["'\`]\\s*\\+)`,
+          ).test(text),
+        ),
+  }));
   return {
     file: outFile,
     bytes,
@@ -670,6 +873,17 @@ export function exportPrototype({
       .filter((item) => !usedFiles.has(item.hint))
       .map(({ path: where, reason }) => ({ path: where, reason })),
     unused,
+    unusedFolders,
+    included: {
+      files: Object.keys(shareAssets).length,
+      folders: groupByFolder(
+        Object.keys(shareAssets).map((key) => ({
+          path: key,
+          bytes: read(path.join(root, key)).length,
+        })),
+      ),
+    },
+    assetFolders: groupByFolder(assets.values()),
     warnings: [...new Set(warnings)],
   };
 }
@@ -688,6 +902,21 @@ export function formatReport(report) {
       );
     }
   }
+  if (report.included.files) {
+    lines.push(
+      `Included for paths built at run time: ${report.included.files} files (${report.included.folders
+        .map((group) => `${group.folder}/ ${group.files}`)
+        .join(", ")})`,
+    );
+  }
+  const folders = report.assetFolders.filter((group) => group.folder !== ".");
+  if (folders.length) {
+    lines.push("Largest folders:");
+    for (const group of report.assetFolders.slice(0, 5))
+      lines.push(
+        `  ${formatBytes(group.bytes).padStart(10)}  ${group.folder === "." ? "(top folder)" : `${group.folder}/`}, ${group.files} files`,
+      );
+  }
   if (report.overLimit) {
     lines.push(
       `Over 10 MB: email services may refuse it (Gmail allows 25 MB; many work accounts allow less). Nothing was left out.`,
@@ -701,11 +930,15 @@ export function formatReport(report) {
   if (report.unused.length) {
     const total = report.unused.reduce((sum, item) => sum + item.bytes, 0);
     lines.push(
-      `Not included, because nothing refers to them: ${report.unused.length} files, ${formatBytes(total)}: ${report.unused
-        .slice(0, 6)
-        .map((item) => item.path)
-        .join(", ")}${report.unused.length > 6 ? ", ..." : ""}`,
-      "If the prototype builds any of these paths at run time, write the full paths in its code or data and export again.",
+      `Not included, because nothing refers to them by full path: ${report.unused.length} files, ${formatBytes(total)}, by folder:`,
+    );
+    for (const group of report.unusedFolders) {
+      lines.push(
+        `  ${formatBytes(group.bytes).padStart(10)}  ${group.folder === "." ? "(top folder)" : `${group.folder}/`}, ${group.files} files${group.suggestInclude ? `  <- scripts mention this folder; if the prototype builds paths into it, export again with --include ${group.folder}/` : ""}`,
+      );
+    }
+    lines.push(
+      "Files the prototype finds by building paths at run time load only when exported with --include <folder>.",
     );
   }
   for (const warning of report.warnings) lines.push(`Check: ${warning}`);
@@ -723,6 +956,7 @@ function main(argv) {
         out: { type: "string" },
         entry: { type: "string" },
         snapshot: { type: "string" },
+        include: { type: "string", multiple: true },
         json: { type: "boolean" },
         help: { type: "boolean", short: "h" },
       },
@@ -734,7 +968,7 @@ function main(argv) {
   const { values, positionals } = args;
   if (values.help || positionals.length !== 1 || !values.name) {
     console.error(
-      "Usage: node share-export.mjs <prototype-folder> --name <name> [--out <dir>] [--entry index.html] [--snapshot <label>] [--json]",
+      "Usage: node share-export.mjs <prototype-folder> --name <name> [--out <dir>] [--entry index.html] [--snapshot <label>] [--include <folder-or-glob> ...] [--json]",
     );
     return values.help ? 0 : 2;
   }

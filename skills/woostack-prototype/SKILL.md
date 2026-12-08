@@ -174,17 +174,21 @@ link. Sending the file is the user's action, not this workflow's.
    It needs no dependencies and writes the file next to the folder in the artifact workspace, never
    in the target project. It inlines the review page, `app.html`, scripts, styles, fonts, and
    images, gives frames their page through `srcdoc`, leaves out review-only tooling, and includes
-   only files the prototype refers to. It adds a plain-words "How to open" note to the top of the
-   first screen and records the snapshot label and a content hash in the file. It fetches nothing
+   only files the prototype refers to, plus any folders named with `--include`. It adds a
+   plain-words "How to open" note to the top of the first screen and records the snapshot label and
+   a content hash in the file. It fetches nothing
    and stops with reasons when the prototype loads anything from the network; save those files into
    the folder under the asset permissions above, then export again. Without a runtime, report the
    blocker rather than assembling a partial file by hand.
-3. **Read the report.** It gives the file size, the largest assets, what it left out, and files
-   nothing refers to. Aim for under 10 MB so common email services accept it. When the file is
-   larger, tell the user which assets make it big and offer to shrink them, such as fewer pictures or
-   compressed images; never drop content without agreement. When a file the prototype needs is
-   listed as not referenced, because its path is built at run time, write the full path in the
-   prototype's code or data and export again.
+3. **Read the report.** It gives the file size, the largest assets and folders, what it left out,
+   and, grouped by folder, files nothing refers to by full path. A prototype that builds paths at run
+   time, such as pictures named in its data, needs those folders included: when the report flags a
+   folder that scripts mention, export again with `--include <folder>/` (repeatable, globs allowed)
+   rather than rewriting the prototype. The file then carries those files and resolves the built
+   paths for images, HTML added by scripts, inline styles set by scripts, and `fetch`. Aim for under
+   10 MB so common email services accept it. When the file is larger, tell the user which folders and
+   assets make it big and offer to shrink them, such as fewer pictures or compressed images; never
+   drop content without agreement.
 4. **Check it as the recipient will.** Open the file from disk with the network off in the
    available browsers, and at 390 px wide. Confirm a clean console, the note, and that every control
    works, from the sidebar on a computer and from the Menu button on a phone. Report which browsers
