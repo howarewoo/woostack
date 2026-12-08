@@ -56,6 +56,22 @@ remaining width. Use other sizes when the project targets them: add a tablet fra
 desktop-only tool in one frame. A frame that is scaled always shows its scale in the caption; a
 frame at 100% shows only its size. Never scale the phone frame down to make room.
 
+## Small screens
+
+A window narrower than the phone frame plus the sidebar, 638 px with the defaults, can't show the
+review page, so the page switches to a small-screen view. It is what a person sees when opening the
+review page or a [share export](../SKILL.md#share-export) on a phone:
+
+- The narrowest frame, normally the phone, fills the screen with no device border, scale, or caption,
+  so the app runs at the screen's real size. The other frames are hidden and still follow every
+  control.
+- The sidebar moves behind a **Menu** button fixed in the bottom-right corner, shown only once the
+  page's scripts run. It opens the same
+  sections, Direction, Fire, Page, Theme, and Motion, as a panel over the app, and its label changes
+  to **Close**. Choosing a control applies it and closes the panel so the result is visible; Escape
+  or the button also closes it, and focus returns to the button.
+- At the breakpoint and above, the page is the normal review page.
+
 ## Keep the chrome neutral
 
 The sidebar, stage, captions, and frame borders use fixed neutral colors, the system font, and reset
@@ -74,6 +90,8 @@ instead of competing with the designs. Only `app.html` uses the project's look.
 | Ignored keys | Shortcuts do nothing while focus is in an input, textarea, select, or editable content, while Alt, Control, or Meta is held, or when the prototype already handled the key. |
 | URL | Both pages keep `v`, `theme`, `page`, and `motion` in the address without adding history entries; the standalone page keeps other parameters too. `v` holds the variant's id, and a missing or invalid value falls back to the first variant, the system theme, the first page, and the system motion preference. `fire` on the standalone page fires one or more comma-separated states on load. |
 | Scale | The desktop frame scales to the width left after the sidebar and the phone frame, recomputes on resize, and shows the current percentage in its caption. |
+| Frame load | When a frame finishes loading, the review page sends it the current settings, so a frame that can't read them from its address, such as one inside a share export, still matches. |
+| Small screens | Below the breakpoint, the narrowest frame fills the screen and the sidebar opens from the Menu button, as in [Small screens](#small-screens). |
 | Semantics | Controls are real buttons with a visible focus ring, and the current choice has `aria-pressed="true"`. Frames have titles naming their viewport. |
 
 Keep variant order fixed within a set so the number keys keep their meaning, and keep variant ids
@@ -357,7 +375,7 @@ window.PROTO = {
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Review page</title>
   <style>
     /* Harness chrome: fixed neutral values, never project tokens. */
@@ -387,19 +405,43 @@ window.PROTO = {
     .device { overflow: hidden; border-radius: 18px; background: #000;
       box-shadow: 0 0 0 1px #3a3b3f, 0 20px 50px rgb(0 0 0 / 0.4); }
     .device iframe { display: block; border: 0; transform-origin: 0 0; }
+    .menu { display: none; }
+    /* Small screens: the narrowest frame fills the screen and the sidebar opens from the Menu button. */
+    @media (max-width: 637px) {
+      body { display: block; height: 100dvh; overflow: hidden; }
+      .stage { height: 100%; padding: 0; overflow: hidden; }
+      figure:not([data-primary]), figcaption { display: none; }
+      figure[data-primary] { width: 100%; height: 100%; }
+      figure[data-primary] .device { width: 100% !important; height: 100% !important; border-radius: 0;
+        box-shadow: none; }
+      figure[data-primary] iframe { width: 100%; height: 100%; }
+      .panel { position: fixed; inset: 0 0 0 auto; z-index: 2; width: min(300px, 85vw);
+        padding-bottom: 72px; border-right: 0; border-left: 1px solid #333;
+        box-shadow: 0 0 40px rgb(0 0 0 / 0.5); }
+      body:not(.menu-open) .panel { display: none; }
+      .menu { display: flex; position: fixed; z-index: 3; right: max(12px, env(safe-area-inset-right));
+        bottom: max(12px, env(safe-area-inset-bottom)); min-height: 44px; padding: 0 18px;
+        border-radius: 22px; background: #1c1d1f; color: #f2f2f3; font-weight: 600;
+        box-shadow: 0 0 0 1px #3a3b3f, 0 6px 20px rgb(0 0 0 / 0.35); }
+      .menu:hover { background: #2b2c30; }
+    }
   </style>
   <script src="proto.js"></script>
 </head>
 <body>
-  <aside class="panel" aria-label="Review controls">
+  <aside class="panel" id="controls" aria-label="Review controls">
     <div><h1 id="title"></h1><p>Prototype with synthetic data. Every control applies to every frame.</p></div>
   </aside>
   <main class="stage"></main>
+  <button class="menu" type="button" aria-controls="controls" aria-expanded="false" hidden>Menu</button>
   <script>
     (() => {
       const P = window.PROTO;
       const panel = document.querySelector(".panel");
       const stage = document.querySelector(".stage");
+      const menu = document.querySelector(".menu");
+      menu.hidden = false; // Shown only once scripts run, since it does nothing without them.
+      const small = matchMedia("(max-width: 637px)");
       const state = P.readState(location.search);
       const frames = [];
       const pressable = [];
@@ -452,8 +494,11 @@ window.PROTO = {
       standalone.innerHTML = 'Open <a target="_blank">app.html</a> alone at any size; it takes the same shortcuts.';
       panel.append(standalone);
 
+      // On small screens the narrowest frame fills the screen.
+      const primary = P.viewports.reduce((a, b) => (b.width < a.width ? b : a));
       for (const vp of P.viewports) {
         const figure = document.createElement("figure");
+        if (vp === primary) figure.dataset.primary = "";
         const caption = document.createElement("figcaption");
         const box = document.createElement("div");
         const frame = document.createElement("iframe");
@@ -462,6 +507,9 @@ window.PROTO = {
         frame.width = vp.width;
         frame.height = vp.height;
         frame.src = `app.html${P.query(state)}`;
+        // Send the current settings on load, for frames that can't read them from their address.
+        frame.addEventListener("load", () =>
+          frame.contentWindow?.postMessage({ type: "proto", command: { set: { ...state } } }, "*"));
         box.append(frame);
         figure.append(caption, box);
         stage.append(figure);
@@ -484,7 +532,21 @@ window.PROTO = {
         if (event.data?.type !== "proto") return;
         if (frames.some(({ frame }) => frame.contentWindow === event.source)) send(event.data.command);
       });
+      // Small screens: the Menu button opens the sidebar; choosing a control closes it again.
+      function setMenu(open) {
+        document.body.classList.toggle("menu-open", open);
+        menu.setAttribute("aria-expanded", String(open));
+        menu.textContent = open ? "Close" : "Menu";
+        if (open) panel.querySelector("button")?.focus();
+        else if (panel.contains(document.activeElement)) menu.focus();
+      }
+      menu.addEventListener("click", () => setMenu(menu.getAttribute("aria-expanded") !== "true"));
+      panel.addEventListener("click", (event) => {
+        if (small.matches && event.target.closest("button")) setMenu(false);
+      });
+      small.addEventListener("change", () => setMenu(false));
       document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && menu.getAttribute("aria-expanded") === "true") return setMenu(false);
         const command = P.command(event, state);
         if (!command) return;
         event.preventDefault();
@@ -524,7 +586,8 @@ server, and confirm a clean console. Use every sidebar control and confirm it ap
 each variant, each fire state, each page, each theme, both motion settings, and Replay when present.
 Press every shortcut on the review page and again with focus inside a frame, and confirm that keys
 with Alt, Control, or Meta, or typed into an editable field, do nothing. Resize the window and
-confirm the desktop caption's scale follows. Open `app.html` alone, reload it with each URL parameter
+confirm the desktop caption's scale follows. Narrow it to 390 px and confirm the app fills the
+screen, the Menu button opens every section, each control works from it, and Escape closes it. Open `app.html` alone, reload it with each URL parameter
 set to a value other than the default, and confirm its shortcuts. Confirm that only the intended
 variants appear, and that components inside a variant that carry their own `data-variant` stay
 visible. These checks prove only the harness. Each variant still needs its own design verification.

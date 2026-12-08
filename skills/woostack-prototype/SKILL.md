@@ -156,6 +156,58 @@ prototype.
    that exact snapshot the reference for refinement or the portable handoff. It never promotes
    prototype code into production, edits the target project, or discards the compared set.
 
+## Share export
+
+Run this step only when the user asks for a prototype they can share with a person or send by email,
+not for every prototype. It turns the review page, or a prototype's static build output, into one
+`<name>-prototype.html` that the recipient opens from an email attachment, with no hosting and no
+link. Sending the file is the user's action, not this workflow's.
+
+1. **Choose the snapshot.** Export an exact checkpoint, such as the approved snapshot or the
+   selected variant's set. The share file is a copy of that snapshot; a later edit needs a new
+   export. Update an older review page to the current [review page](references/review-page.md)
+   first, including its [small-screen view](references/review-page.md#small-screens) and the frame
+   load message. Mark review-only tooling, such as an accessibility checker, with the
+   `data-proto-review-only` attribute on its `<script>` or `<link>`.
+2. **Run the helper** with an available JavaScript runtime:
+   `node scripts/share-export.mjs <prototype-folder> --name <name> --snapshot "<checkpoint>"`.
+   It needs no dependencies and writes the file next to the folder in the artifact workspace, never
+   in the target project. It inlines the review page, `app.html`, scripts, styles, fonts, and
+   images, gives frames their page through `srcdoc`, leaves out review-only tooling, and includes
+   only files the prototype refers to. It adds a plain-words "How to open" note to the top of the
+   first screen and records the snapshot label and a content hash in the file. It fetches nothing
+   and stops with reasons when the prototype loads anything from the network; save those files into
+   the folder under the asset permissions above, then export again. Without a runtime, report the
+   blocker rather than assembling a partial file by hand.
+3. **Read the report.** It gives the file size, the largest assets, what it left out, and files
+   nothing refers to. Aim for under 10 MB so common email services accept it. When the file is
+   larger, tell the user which assets make it big and offer to shrink them, such as fewer pictures or
+   compressed images; never drop content without agreement. When a file the prototype needs is
+   listed as not referenced, because its path is built at run time, write the full path in the
+   prototype's code or data and export again.
+4. **Check it as the recipient will.** Open the file from disk with the network off in the
+   available browsers, and at 390 px wide. Confirm a clean console, the note, and that every control
+   works, from the sidebar on a computer and from the Menu button on a phone. Report which browsers
+   and sizes actually ran.
+5. **Hand it over.** Return the file's location and size, the snapshot it came from with the
+   report's hash, the checks run, and the phone limits below.
+
+### On phones
+
+A phone's quick preview of an attachment may not run scripts, so it can't show the prototype. The
+file is built for that case: without scripts it shows only the "How to open" note, centered, with no
+controls that look usable. Tell the user what was actually tested and set expectations in these
+terms:
+
+- **iPhone simulator, iOS 27, Files app:** tapping the file opens a Quick Look preview that runs no
+  scripts, so only the note appears, fully readable. Files offered no way to open the file in
+  Safari: Open With listed no apps, and the share sheet listed none.
+- **Real iPhone, Mail attachment:** not yet tested. Until it is, assume the preview behaves like
+  Files and that the recipient needs a computer.
+- **Opened in a phone browser:** the app fills the screen and every control works from the Menu
+  button, as checked in Safari 27 on an iPhone simulator. The simulator's Safari can't open a file
+  from disk, so that check loaded the same file from a local address.
+
 ## Portable handoff
 
 Keep the result proportional: a concise note for a small change, or a Markdown handoff beside the
@@ -168,7 +220,7 @@ Carry the important context into the result rather than requiring recovery from 
 
 - **Reference and status:** the exact snapshot, including the selected variant and its compared set
   when variants were explored, proposed/approved/incomplete status, and the basis for any approval
-  or delegated decision; baseline provenance for existing products, including source
+  or delegated decision; for a [share export](#share-export), the file and the snapshot it came from; baseline provenance for existing products, including source
   revision/local modifications where available, inspected owning surfaces, and observation limits.
 - **Experience and reuse:** goal, scope/non-goals, preserved constraints, consequential decisions,
   preserved behavior and intentional differences from an existing product, unresolved behavior,
