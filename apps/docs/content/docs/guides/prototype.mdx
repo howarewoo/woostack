@@ -132,24 +132,23 @@ For settings, the handoff might show that a simulated failed save preserves ente
 still requiring production verification of persistence, permissions, and retry behavior.
 See the [Prototype reference](/docs/skills/woostack-prototype#portable-handoff) for the full contract.
 
-### Share a snapshot by email
+### Share a snapshot as a link
 
-To show the prototype to someone who won't open a folder of files, ask for a share export:
+To show the prototype to a collaborator, ask the assistant to publish it:
 
 ```text
-Make a shareable file of the approved settings prototype that I can email.
+Publish the approved settings prototype so I can share it with a collaborator.
 ```
 
-The result is one `settings-prototype.html` in the artifact workspace, with every page, script,
-font, and image inside it and nothing fetched from the internet. Pictures the prototype picks at run
-time, such as symbols named in its data, come along when the assistant includes their folder. On a
-computer it opens as the review page; in a phone browser the app fills the screen and the controls
-move into a Menu button. A short note at the top tells the recipient how to open it. A phone's mail
-preview, tested on an iPhone, runs no scripts and shows only that note, so recipients should open
-the file on a computer. The file is a copy of one snapshot, and the handoff names which one. The
-assistant reports its size and, above 10 MB, which pictures or fonts make it big and how they could
-shrink; nothing is dropped without your agreement. You send the email; no link or hosting is
-created. See [Share export](/docs/skills/woostack-prototype#share-export) for phone limits.
+The assistant writes the snapshot into a Worker folder that serves static files only, at a path
+such as `/settings/checkpoint-1/`, with every page, script, font, and image inside one page and
+nothing fetched from the internet. It gives you the deploy command and the sign-in steps; it never
+deploys or changes your Cloudflare account. You deploy the folder to your project's own account,
+and Cloudflare Access asks each visitor for their email and lets in only the people you list. On a
+phone the app fills the screen and the controls move into a Menu button. Each published snapshot
+stays unchanged, and a later edit becomes a new snapshot beside it. See
+[Share prototypes with collaborators](/docs/collaboration/share-prototypes) for the setup, and
+[Publish](/docs/skills/woostack-prototype#publish) for the skill's steps.
 
 ## 6. Choose whether to plan or implement
 

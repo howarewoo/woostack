@@ -1,0 +1,239 @@
+---
+title: Share prototypes with collaborators
+description: Publish prototype snapshots to a Worker in the project's own Cloudflare account, where only invited people can sign in with a code sent to their email.
+---
+
+Share a prototype as a link that only the people you invite can open. Snapshots live in a
+`prototypes` Worker in the project's own Cloudflare account, and Cloudflare Access stands in front
+of it: a visitor enters their email, receives a one-time code, and gets in only if the address is
+on your list. Collaborators need no account or password, and the link works in a phone's browser.
+
+You need:
+
+- The project's own Cloudflare account, set up as in
+  [Deploy to Cloudflare Workers](/docs/guides/deploy-cloudflare#1-create-the-projects-cloudflare-account).
+  Prototypes get their own Worker there, separate from the project's apps.
+- Permission to manage Workers and Access applications in that account.
+- Node.js, with Wrangler signed in to that account: `npx wrangler login`, then
+  `npx wrangler whoami` to check which account it uses.
+- A prototype from the [Prototype guide](/docs/guides/prototype), such as an approved review page.
+
+Your assistant writes the files and prints the commands. It never deploys, signs in to your
+Cloudflare account, or creates Access applications, policies, or invites; you do those steps.
+
+## 1. Turn on Zero Trust
+
+Access is part of Cloudflare Zero Trust. If the project's account doesn't use it yet:
+
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/), select **Zero Trust**.
+2. Choose a team name. It becomes your team domain, `<team-name>.cloudflareaccess.com`.
+3. Choose the **Zero Trust Free** plan.
+
+Cloudflare's [Zero Trust setup](https://developers.cloudflare.com/cloudflare-one/setup/) says the
+onboarding asks for payment details even on the Free plan, and that you are not charged for it.
+The Free plan covers up to 50 users; see [Zero Trust plans](https://www.cloudflare.com/plans/zero-trust-services/).
+
+## 2. Create the prototypes Worker
+
+Ask your assistant for the Worker folder, outside your project's repository:
+
+```text
+/woostack-prototype Set up the prototypes Worker folder for this project at
+~/prototypes/example-project, so I can publish snapshots there.
+```
+
+The folder serves static files only and runs no Worker code. After a first snapshot, it looks like
+this:
+
+```text
+example-project/
+├── wrangler.jsonc
+└── public/
+    ├── _headers
+    ├── robots.txt
+    └── settings/
+        └── checkpoint-1/
+            └── index.html
+```
+
+`wrangler.jsonc` names the Worker and points it at `public/`:
+
+```jsonc
+{
+  "name": "prototypes",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public"
+  }
+}
+```
+
+Deploy the empty Worker before any snapshot is in it, so nothing is public before sign-in is on:
+
+```bash
+cd ~/prototypes/example-project && npx wrangler deploy
+```
+
+Wrangler prints the Worker's address, `https://prototypes.<your-subdomain>.workers.dev`. To use a
+hostname such as `proto.example.com` on a domain in the same account, add a
+[Custom Domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+route to `wrangler.jsonc`, `"routes": [{ "pattern": "proto.example.com", "custom_domain": true }]`,
+and deploy again. Later publishes keep your edits to `wrangler.jsonc`.
+
+## 3. Add the One-time PIN login method
+
+New Zero Trust organizations don't include email codes by default.
+
+1. Go to **Zero Trust** > **Integrations** > **Identity providers**.
+2. Under **Your identity providers**, select **Add new identity provider**.
+3. Select **One-time PIN**.
+
+A code expires 10 minutes after it is requested, works once, and a new request replaces the
+previous code. See [One-time PIN login](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/).
+
+## 4. List the collaborators in a policy
+
+1. Go to **Zero Trust** > **Access controls** > **Policies** and select **Add a policy**.
+2. Name it, for example `Prototype collaborators`, and set **Action** to **Allow**.
+3. Leave the session duration as the application's, which you set in the next step.
+4. Add an **Include** rule with the **Emails** selector and each collaborator's address, including
+   your own. To let in a whole organization, use **Emails ending in** with its domain, such as
+   `@client.example`.
+5. Select **Save**.
+
+Never allow by **Login Methods: One-time PIN** alone or by **Everyone**: Cloudflare lists both as
+[misconfigurations that let anyone in](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/#common-cloudflare-access-misconfigurations),
+because anyone with an email address can receive a code. See
+[Manage Access policies](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/policy-management/).
+
+## 5. Protect the Worker
+
+1. Go to **Workers & Pages** and select the `prototypes` Worker.
+2. Select the **Access** tab, then **Protect this Worker behind Access**.
+3. Choose **All traffic**.
+4. Under **Authentication policy**, select the `Prototype collaborators` policy. The dialog's quick
+   options allow a whole Cloudflare account or an email domain, so pick the existing policy instead.
+5. Set the session duration to 1 week.
+6. Select **Apply Access**.
+
+This protects every address of the Worker: its routes, Custom Domains, `workers.dev` hostname, and
+previews. Static assets stay protected even though no Worker code runs. See
+[Workers: Cloudflare Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/).
+
+To check, open `https://prototypes.<your-subdomain>.workers.dev/robots.txt` in a private window.
+You should see the Cloudflare Access sign-in page, not the file.
+
+## 6. Publish a snapshot
+
+Ask your assistant to publish an exact snapshot into the folder:
+
+```text
+/woostack-prototype Publish the approved settings prototype into
+~/prototypes/example-project as checkpoint-1.
+```
+
+It writes the snapshot as one page at `public/settings/checkpoint-1/index.html`, with every page,
+script, font, and image inside and nothing fetched from the internet, then prints the deploy
+command. Deploy again:
+
+```bash
+cd ~/prototypes/example-project && npx wrangler deploy
+```
+
+Send the link, `https://prototypes.<your-subdomain>.workers.dev/settings/checkpoint-1/`, to the
+people in the policy. They enter their email, select **Send login code**, and type the code from
+the email. On a phone the app fills the screen and the controls move into a Menu button.
+
+Each snapshot stays unchanged. A later version gets a new label, such as `checkpoint-2`, beside
+the older ones, so earlier links keep working. Keep the folder: a deploy replaces everything the
+Worker serves, so deploying a folder without the older snapshots removes them.
+
+## Add and remove collaborators
+
+To add someone, edit the policy under **Zero Trust** > **Access controls** > **Policies**, add
+their email, and save. The change applies to every application that uses the policy.
+
+To remove someone:
+
+1. Remove their email from the policy and save. Access checks the email when a person signs in, so
+   an open session continues until it expires.
+2. To end it now, go to **Zero Trust** > **Team & Resources** > **Users**, select the person, and
+   choose **Action** > **Revoke** > **Revoke sessions**.
+3. To free their seat, select them again and choose **Action** > **Remove users**.
+
+See [Seat management](https://developers.cloudflare.com/cloudflare-one/team-and-resources/users/seat-management/).
+
+## Give one prototype its own list
+
+To let someone see one prototype and not the others, protect that prototype's path with its own
+application. This needs the Worker's Custom Domain from step 2, because an application's domain
+must belong to an active zone in your account.
+
+1. Create a policy that lists only that prototype's collaborators, including yourself.
+2. Go to **Zero Trust** > **Access controls** > **Applications** and select
+   **Create new application** > **Self-hosted and private** > **Add public hostname**.
+3. Choose the Worker's Custom Domain, such as `proto.example.com`, and set the path to the
+   prototype, such as `settings`.
+4. Under **Access policies**, add the new policy. Set the session duration to 1 week, and save.
+
+A hostname or path application takes precedence over the Worker's own protection, so only the new
+policy decides who opens `/settings/` and the snapshots under it. See
+[Access hierarchy](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#understand-access-hierarchy),
+[Application paths](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/),
+and [self-hosted applications](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/).
+
+## Sessions and seats
+
+| Setting | Recommendation | Why |
+| --- | --- | --- |
+| Application session | 1 week | Collaborators aren't asked for a code on every visit. Cloudflare allows anything from an immediate timeout to one month, and defaults to 24 hours. |
+| Seats | Remove people when a review ends | Each person who signs in holds one seat until you remove them. Zero Trust Free has 50; once they are used, new people are blocked. |
+
+See [Session management](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/).
+Seat expiration can remove people automatically after one month to one year without a sign-in.
+
+## Keep prototypes private
+
+- Keep `public/_headers` as written. It sends `X-Robots-Tag: noindex`, `Cache-Control: private`,
+  and `Referrer-Policy: no-referrer` on every file, and `robots.txt` disallows every path. See
+  [custom headers](https://developers.cloudflare.com/workers/static-assets/headers/#custom-headers).
+- Never put real personal data in a prototype, even behind sign-in. Use synthetic data: anyone on
+  the list can save the page and forward the copy.
+- A snapshot page can be at most 25 MiB, the largest file a Worker serves. See
+  [Workers limits](https://developers.cloudflare.com/workers/platform/limits/#static-assets).
+
+## Troubleshooting
+
+| Symptom | Check and fix |
+| --- | --- |
+| The code never arrives | Check that the address is in the policy: Cloudflare sends codes only to allowed addresses, though the page always says **A code has been emailed to you**. Look in spam, and ask the mail administrator to allowlist the sender domain `notify.cloudflare.com`. |
+| **This One-Time PIN has already been used** | A mail security scanner probably opened the email's link first. Select **Request new code**, and allowlist `notify.cloudflare.com` and `noreply@notify.cloudflare.com` in the scanner. |
+| **That account does not have access.** | The code was wrong or old. Request a new code and use only the latest email. |
+| The link opens without sign-in | Check that the Worker's **Access** tab shows **All traffic** and that the policy doesn't allow **Everyone** or **Login Methods** alone. |
+| The link returns 404 | Check that the snapshot is in the folder you deployed, under the same path. |
+| New people are blocked after it worked for others | Check seats under **Zero Trust** overview and remove people whose review ended. |
+
+## Signed links for people who can't receive codes
+
+When a collaborator can't receive email codes, an expiring signed link is an advanced option. A
+Worker checks an HMAC signature and expiry time in the URL before serving the file, as in
+Cloudflare's [signing requests example](https://developers.cloudflare.com/workers/examples/signing-requests/).
+It needs Worker code that runs before the static assets, through
+[`run_worker_first`](https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first),
+and a signing key stored as a [secret](https://developers.cloudflare.com/workers/configuration/secrets/).
+Run it as a separate Worker that holds only the snapshots that person needs, because a Worker
+behind Access asks every visitor to sign in.
+
+A signed link has no sign-in: anyone holding it can open it until it expires, and it can be revoked
+only by changing the key, which revokes every link. Keep expiry times short. The example's
+`/generate/` path signs any URL without sign-in, so never deploy it as written.
+
+## Options not recommended
+
+| Option | Why not |
+| --- | --- |
+| Shared password or HTTP Basic Auth in the Worker | Anyone it's forwarded to gets in, it can't be revoked for one person, and there's no record of who opened it. |
+| Signed expiring links as the default | There's no sign-in, the link can be forwarded, and it needs Worker code and a secret. Use them only as described above. |
+| Public URL with a hard-to-guess path | Not secure: links leak through browser history, referrers, and forwarding. |
