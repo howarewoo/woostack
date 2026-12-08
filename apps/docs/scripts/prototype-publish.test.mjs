@@ -14,6 +14,7 @@ import {
   formatBundleReport,
 } from "../../../skills/woostack-prototype/scripts/bundle.mjs";
 import {
+  ACCESS_MARKER,
   HEADERS,
   ROBOTS,
   formatReport,
@@ -307,6 +308,13 @@ async function makeWorker(t) {
 
 const FIXED = new Date("2026-12-08T10:00:00Z");
 
+// Set up a Worker folder and record that the user confirmed Access protects it.
+function ready(worker, options = {}) {
+  const setup = publish({ worker, ...options });
+  publish({ worker, confirmAccess: true });
+  return setup;
+}
+
 test("setup writes a static-assets Worker folder and prints the deploy and Access steps", async (t) => {
   const worker = await makeWorker(t);
   const report = publish({ worker, now: FIXED });
@@ -344,6 +352,9 @@ test("setup writes a static-assets Worker folder and prints the deploy and Acces
     /Workers & Pages > prototypes > Access > Protect this Worker behind Access > All traffic/,
   );
   assert.match(text, /session duration to 1 week/);
+  assert.equal(report.accessConfirmed, false);
+  assert.match(text, /no snapshot can be published into this folder until Access is\s+confirmed/);
+  assert.ok(text.includes(`--worker ${real} --confirm-access`));
 
   const accounted = publish({ worker: await makeWorker(t), accountId: "abc123", now: FIXED });
   assert.match(
@@ -355,7 +366,7 @@ test("setup writes a static-assets Worker folder and prints the deploy and Acces
 test("publishing puts the snapshot at /<prototype>/<snapshot>/ as one page", async (t) => {
   const { source } = await makeFolder(t, await referenceFiles());
   const worker = await makeWorker(t);
-  publish({ worker, now: FIXED });
+  ready(worker, { now: FIXED });
   const report = publish({
     source,
     worker,
@@ -388,7 +399,7 @@ test("publishing puts the snapshot at /<prototype>/<snapshot>/ as one page", asy
 test("re-publishing adds a snapshot and keeps older ones and the Worker files", async (t) => {
   const { source } = await makeFolder(t, await referenceFiles());
   const worker = await makeWorker(t);
-  const setup = publish({ worker, now: FIXED });
+  const setup = ready(worker, { now: FIXED });
   const config = path.join(setup.worker, "wrangler.jsonc");
   // A custom domain added by hand stays.
   const custom = (await readFile(config, "utf8")).replace(
@@ -434,7 +445,7 @@ test("publishing is blocked before setup, inside the prototype, and over 25 MiB"
   );
 
   const worker = await makeWorker(t);
-  publish({ worker });
+  ready(worker);
   const { source: big } = await makeFolder(t, {
     "index.html":
       '<!doctype html><html><head></head><body><img src="photo.jpg" alt=""></body></html>',
@@ -449,6 +460,39 @@ test("publishing is blocked before setup, inside the prototype, and over 25 MiB"
       /Nothing was left out/.test(error.message),
   );
   await assert.rejects(readFile(path.join(worker, "public", "big", "v1", "index.html")));
+});
+
+test("publishing refuses until Access is confirmed, even with wrangler.jsonc in place", async (t) => {
+  const { source } = await makeFolder(t, await referenceFiles());
+  const worker = await makeWorker(t);
+  assert.throws(
+    () => publish({ worker, confirmAccess: true }),
+    (error) =>
+      error instanceof BundleError && /set it up with --worker alone first/.test(error.message),
+  );
+  const setup = publish({ worker, now: FIXED });
+  assert.ok(setup.written.some((file) => file.endsWith("wrangler.jsonc")));
+  assert.throws(
+    () => publish({ source, worker, prototype: "board", snapshot: "v1" }),
+    (error) =>
+      error instanceof BundleError &&
+      /Access is not confirmed/.test(error.message) &&
+      /--confirm-access/.test(error.message),
+  );
+  await assert.rejects(readFile(path.join(setup.worker, "public", "board", "v1", "index.html")));
+  assert.deepEqual(publish({ worker }).snapshots, []);
+
+  const confirmed = publish({ worker, confirmAccess: true, now: FIXED });
+  const marker = path.join(setup.worker, ACCESS_MARKER);
+  assert.deepEqual(confirmed.written, [marker]);
+  assert.match(await readFile(marker, "utf8"), /^2026-12-08T10:00:00\.000Z The user confirmed/);
+  assert.match(formatReport(confirmed), /Recorded that Access protects all traffic/);
+  assert.deepEqual(publish({ worker, confirmAccess: true }).kept, [marker]);
+  assert.match(formatReport(publish({ worker })), /Access is already confirmed/);
+
+  const report = publish({ source, worker, prototype: "board", snapshot: "v1" });
+  assert.deepEqual(report.snapshots, ["board/v1"]);
+  assert.equal(path.dirname(marker), report.worker, "the marker stays outside public/");
 });
 
 test("a kept _headers file without the required headers is flagged", async (t) => {
@@ -467,14 +511,6 @@ test("the command line prints the deploy command and exits 1 when blocked or 2 w
   const worker = await makeWorker(t);
   const run = (args) => execFileSync(process.execPath, [HELPER, ...args], { encoding: "utf8" });
   assert.match(run(["--worker", worker]), /Nothing is deployed[\s\S]*npx wrangler deploy/);
-  const output = run([source, "--worker", worker, "--prototype", "cli", "--snapshot", "one"]);
-  assert.match(output, /^Published \/cli\/one\/ \(\d+ B\)/);
-  assert.match(output, /\n {2}cd .* && npx wrangler deploy\n/);
-  const json = JSON.parse(
-    run([source, "--worker", worker, "--prototype", "cli", "--snapshot", "two", "--json"]),
-  );
-  assert.deepEqual(json.snapshots, ["cli/one", "cli/two"]);
-
   const status = (args) => {
     try {
       execFileSync(process.execPath, [HELPER, ...args], { stdio: "pipe" });
@@ -483,6 +519,17 @@ test("the command line prints the deploy command and exits 1 when blocked or 2 w
       return error.status;
     }
   };
+  assert.equal(status([source, "--worker", worker, "--prototype", "cli", "--snapshot", "one"]), 1);
+  assert.equal(status([source, "--worker", worker, "--confirm-access"]), 2);
+  assert.match(run(["--worker", worker, "--confirm-access"]), /Recorded that Access protects/);
+  const output = run([source, "--worker", worker, "--prototype", "cli", "--snapshot", "one"]);
+  assert.match(output, /^Published \/cli\/one\/ \(\d+ B\)/);
+  assert.match(output, /\n {2}cd .* && npx wrangler deploy\n/);
+  const json = JSON.parse(
+    run([source, "--worker", worker, "--prototype", "cli", "--snapshot", "two", "--json"]),
+  );
+  assert.deepEqual(json.snapshots, ["cli/one", "cli/two"]);
+
   assert.equal(status([source]), 2);
   assert.equal(status([source, "--worker", worker, "--prototype", "cli"]), 2);
   assert.equal(status([source, "--worker", worker, "--prototype", "cli", "--snapshot", "one"]), 1);

@@ -179,10 +179,18 @@ invites; those stay with the user.
    `wrangler.jsonc` for a `prototypes` Worker with static assets only and no Worker code,
    `public/_headers` sending `X-Robots-Tag: noindex` and `Cache-Control: private`, and a
    `public/robots.txt` that disallows everything. It prints the deploy command and the Access steps
-   for the user: deploy the empty Worker, add the One-time PIN login method, add an Allow policy
-   listing each collaborator's email, and protect all of the Worker's traffic with it. Publishing
-   into a folder that is not set up stops, so no snapshot is ever live before sign-in is on.
-3. **Publish the snapshot:**
+   for the user: deploy the Worker while it serves only `robots.txt`, add the One-time PIN login
+   method, add an Allow policy listing each collaborator's email, protect all of the Worker's
+   traffic with it, and check that a private window gets the sign-in page. Stop here and hand the
+   user those steps. Publishing stops until Access is confirmed for the folder, so no snapshot is
+   ever live before sign-in is on.
+3. **Record that Access is on, once.** Only after the user says the Worker is deployed and a
+   private window gets the Access sign-in page, run
+   `node scripts/publish.mjs --worker <worker-folder> --confirm-access`. It writes a marker outside
+   `public/`, so it is never uploaded. Never run it on your own judgment or from the dashboard
+   steps alone; the user's confirmation is what it records. Later snapshots into the same folder
+   need no new confirmation.
+4. **Publish the snapshot:**
    `node scripts/publish.mjs <prototype-folder> --worker <worker-folder> --prototype <name> --snapshot "<checkpoint>"`.
    It needs no dependencies and writes the snapshot as one page at
    `public/<prototype>/<snapshot>/index.html`, served at `/<prototype>/<snapshot>/`. That page
@@ -196,7 +204,7 @@ invites; those stay with the user.
    `app.html` opens the standalone app with its default settings, because a page opened from the
    bundle has no address parameters. Without a runtime, report the blocker rather than assembling
    the folder by hand.
-4. **Read the report.** It gives the page size, the largest assets and folders, what it left out,
+5. **Read the report.** It gives the page size, the largest assets and folders, what it left out,
    and, grouped by folder, files nothing refers to by full path. A prototype that builds paths at
    run time, such as pictures named in its data, needs those folders included: when the report
    flags a folder that scripts mention, publish again under a new label with `--include <folder>/`
@@ -205,13 +213,13 @@ invites; those stay with the user.
    scripts, and `fetch`. A page over 25 MiB, the largest file a Worker serves, stops with its
    largest assets and folders: tell the user what makes it big and offer to shrink it, such as fewer
    pictures or compressed images; never drop content without agreement.
-5. **Check it as a collaborator will.** Where a local Workers server is available under the
+6. **Check it as a collaborator will.** Where a local Workers server is available under the
    permissions above, run it on the Worker folder and open `/<prototype>/<snapshot>/` in the
    available browsers and at 390 px wide. Confirm a clean console, that every control works, from
    the sidebar on a computer and from the Menu button on a phone, and that responses carry the
    `_headers` values. A local server never exercises Access sign-in. Report which browsers, sizes,
    and servers actually ran.
-6. **Hand it over.** Return the Worker folder, the snapshot's path and hash, the checks run, the
+7. **Hand it over.** Return the Worker folder, the snapshot's path and hash, the checks run, the
    printed deploy command, and the Access steps the user still has to do. The user deploys, sets up
    Access, and sends the link; never claim the link is live or protected until the user confirms it.
 

@@ -4,13 +4,16 @@
 //
 //   Set up the Worker folder (once):
 //     node publish.mjs --worker <worker-folder> [--name prototypes] [--account-id <id>]
+//   Record that the user deployed it and confirmed Access protects all of its traffic (once):
+//     node publish.mjs --worker <worker-folder> --confirm-access
 //   Publish a snapshot into it:
 //     node publish.mjs <prototype-folder> --worker <worker-folder> --prototype <name>
 //       --snapshot <label> [--entry index.html] [--include <folder-or-glob> ...] [--json]
 //
 // The folder holds wrangler.jsonc (static assets only), public/_headers, public/robots.txt, and
 // each snapshot as one file at public/<prototype>/<snapshot>/index.html. Publishing adds a
-// snapshot and never removes or changes older ones.
+// snapshot and never removes or changes older ones. Publishing stops until Access is confirmed, so
+// the first deploy serves only robots.txt and no snapshot is ever live without sign-in.
 // Exit codes: 0 written, 1 blocked (nothing written), 2 invalid invocation.
 
 import {
@@ -40,6 +43,8 @@ export const HEADERS = `# Every response: keep prototypes out of search results 
 `;
 export const ROBOTS = "User-agent: *\nDisallow: /\n";
 const REQUIRED_HEADERS = ["X-Robots-Tag: noindex", "Cache-Control: private"];
+// Outside public/, so it is never uploaded. Only --confirm-access writes it.
+export const ACCESS_MARKER = ".access-confirmed";
 
 export class PublishError extends BundleError {}
 
@@ -103,6 +108,7 @@ export function publish({
   include,
   name = "prototypes",
   accountId,
+  confirmAccess = false,
   now = new Date(),
 }) {
   if (!worker) throw new TypeError("worker folder is required");
@@ -113,7 +119,33 @@ export function publish({
   const configFile = path.join(workerDir, "wrangler.jsonc");
   const headersFile = path.join(publicDir, "_headers");
   const robotsFile = path.join(publicDir, "robots.txt");
+  const markerFile = path.join(workerDir, ACCESS_MARKER);
   const warnings = [];
+
+  if (confirmAccess) {
+    if (source) throw new TypeError("--confirm-access takes no prototype folder");
+    if (!existsSync(configFile))
+      throw new PublishError([
+        `no Worker folder at ${workerDir} yet; set it up with --worker alone first`,
+      ]);
+    const already = existsSync(markerFile);
+    if (!already)
+      writeFileSync(
+        markerFile,
+        `${now.toISOString()} The user confirmed this Worker is deployed and Access protects all of its traffic.\n`,
+      );
+    return {
+      mode: "confirm",
+      worker: workerDir,
+      name: workerName(configFile, name),
+      written: already ? [] : [markerFile],
+      kept: already ? [markerFile] : [],
+      accessConfirmed: true,
+      snapshots: listSnapshots(publicDir),
+      command: deployCommand(workerDir),
+      warnings,
+    };
+  }
 
   if (!source) {
     mkdirSync(publicDir, { recursive: true });
@@ -141,6 +173,8 @@ export function publish({
       name: workerName(configFile, name),
       written,
       kept,
+      accessConfirmed: existsSync(markerFile),
+      confirmCommand: confirmCommand(workerDir),
       snapshots: listSnapshots(publicDir),
       command: deployCommand(workerDir),
       warnings,
@@ -158,7 +192,11 @@ export function publish({
     ]);
   if (!existsSync(configFile))
     throw new PublishError([
-      `no Worker folder at ${workerDir} yet; set it up first with --worker alone, deploy it and turn on Access, then publish, so no snapshot is ever live without sign-in`,
+      `no Worker folder at ${workerDir} yet; set it up first with --worker alone, deploy it and turn on Access, then confirm it with --confirm-access, so no snapshot is ever live without sign-in`,
+    ]);
+  if (!existsSync(markerFile))
+    throw new PublishError([
+      `Access is not confirmed for ${workerDir}; deploy the Worker as set up, protect all of its traffic with Access, check that a private window gets the sign-in page, then record it with: ${confirmCommand(workerDir)}`,
     ]);
   const target = path.join(publicDir, prototypeSlug, snapshotSlug);
   const urlPath = `/${prototypeSlug}/${snapshotSlug}/`;
@@ -215,6 +253,8 @@ function workerName(configFile, fallback) {
 }
 
 const deployCommand = (workerDir) => `cd ${quote(workerDir)} && npx wrangler deploy`;
+const confirmCommand = (workerDir) =>
+  `node ${quote(fileURLToPath(import.meta.url))} --worker ${quote(workerDir)} --confirm-access`;
 
 const ACCESS_STEPS = (name) => [
   "In the project's own Cloudflare account, which Publish never changes:",
@@ -231,7 +271,19 @@ const ACCESS_STEPS = (name) => [
 
 export function formatReport(report) {
   const lines = [];
-  if (report.mode === "setup") {
+  if (report.mode === "confirm") {
+    lines.push(
+      `Recorded that Access protects all traffic of the ${report.name} Worker in ${report.worker}.`,
+      "Snapshots can now be published into this folder.",
+    );
+  } else if (report.mode === "setup" && report.accessConfirmed) {
+    lines.push(`Worker folder: ${report.worker}`);
+    for (const file of report.written) lines.push(`  wrote ${path.relative(report.worker, file)}`);
+    for (const file of report.kept) lines.push(`  kept ${path.relative(report.worker, file)}`);
+    if (report.snapshots.length)
+      lines.push(`Snapshots in this folder: ${report.snapshots.join(", ")}`);
+    lines.push("Access is already confirmed for this Worker; publish snapshots into this folder.");
+  } else if (report.mode === "setup") {
     lines.push(`Worker folder: ${report.worker}`);
     for (const file of report.written) lines.push(`  wrote ${path.relative(report.worker, file)}`);
     for (const file of report.kept) lines.push(`  kept ${path.relative(report.worker, file)}`);
@@ -239,13 +291,15 @@ export function formatReport(report) {
       lines.push(`Snapshots in this folder: ${report.snapshots.join(", ")}`);
     lines.push(
       "",
-      "Nothing is deployed. Deploy the Worker before its first snapshot, signed in to the project's own",
-      "Cloudflare account:",
+      "Nothing is deployed, and no snapshot can be published into this folder until Access is",
+      "confirmed. Deploy the Worker now, while it serves only robots.txt, signed in to the project's",
+      "own Cloudflare account:",
       `  ${report.command}`,
       "",
       ...ACCESS_STEPS(report.name),
       "",
-      "Then publish snapshots into this folder.",
+      "Only after you have seen the sign-in page in step 5, record it, then publish snapshots:",
+      `  ${report.confirmCommand}`,
     );
   } else {
     lines.push(
@@ -282,6 +336,7 @@ function main(argv) {
         snapshot: { type: "string" },
         name: { type: "string" },
         "account-id": { type: "string" },
+        "confirm-access": { type: "boolean" },
         entry: { type: "string" },
         include: { type: "string", multiple: true },
         json: { type: "boolean" },
@@ -298,11 +353,13 @@ function main(argv) {
     values.help ||
     !values.worker ||
     positionals.length > 1 ||
-    (publishing && (!values.prototype || !values.snapshot))
+    (publishing && (!values.prototype || !values.snapshot)) ||
+    (publishing && values["confirm-access"])
   ) {
     console.error(
       [
         "Usage: node publish.mjs --worker <worker-folder> [--name prototypes] [--account-id <id>]",
+        "       node publish.mjs --worker <worker-folder> --confirm-access",
         "       node publish.mjs <prototype-folder> --worker <worker-folder> --prototype <name> --snapshot <label>",
         "         [--entry index.html] [--include <folder-or-glob> ...] [--json]",
       ].join("\n"),
@@ -317,6 +374,7 @@ function main(argv) {
       snapshot: values.snapshot,
       name: values.name,
       accountId: values["account-id"],
+      confirmAccess: values["confirm-access"],
       entry: values.entry,
       include: values.include,
     });

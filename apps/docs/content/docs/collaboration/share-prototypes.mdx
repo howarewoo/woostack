@@ -70,7 +70,9 @@ example-project/
 }
 ```
 
-Deploy the empty Worker before any snapshot is in it, so nothing is public before sign-in is on:
+Deploy the Worker while it serves only `robots.txt`. The assistant can't publish a snapshot into
+the folder until you confirm, after step 5, that Access protects it, so nothing is public before
+sign-in is on:
 
 ```bash
 cd ~/prototypes/example-project && npx wrangler deploy
@@ -123,11 +125,21 @@ previews. Static assets stay protected even though no Worker code runs. See
 [Workers: Cloudflare Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/).
 
 To check, open `https://prototypes.<your-subdomain>.workers.dev/robots.txt` in a private window.
-You should see the Cloudflare Access sign-in page, not the file.
+You should see the Cloudflare Access sign-in page, not the file. Once you do, tell your assistant,
+so it records that Access is on for the folder:
+
+```text
+/woostack-prototype Access now protects all traffic of the prototypes Worker for
+~/prototypes/example-project; I saw the sign-in page in a private window.
+```
+
+The assistant runs the helper with `--confirm-access`, which writes a marker file next to
+`wrangler.jsonc`, outside `public/`. You confirm once per folder; later snapshots need no new
+confirmation.
 
 ## 6. Publish a snapshot
 
-Ask your assistant to publish an exact snapshot into the folder:
+Once Access is confirmed, ask your assistant to publish an exact snapshot into the folder:
 
 ```text
 /woostack-prototype Publish the approved settings prototype into

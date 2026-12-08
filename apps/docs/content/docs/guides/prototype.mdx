@@ -140,13 +140,16 @@ To show the prototype to a collaborator, ask the assistant to publish it:
 Publish the approved settings prototype so I can share it with a collaborator.
 ```
 
-The assistant writes the snapshot into a Worker folder that serves static files only, at a path
+The first time, the assistant only sets up a Worker folder that serves static files, and stops.
+You deploy it to your project's own Cloudflare account, turn on Cloudflare Access, and confirm
+that a private window gets the sign-in page; until you confirm, the assistant can't publish into
+the folder. After that, the assistant writes each snapshot into the folder, at a path
 such as `/settings/checkpoint-1/`, with every page, script, font, and image inside one page and
-nothing fetched from the internet. It gives you the deploy command and the sign-in steps; it never
-deploys or changes your Cloudflare account. You deploy the folder to your project's own account,
-and Cloudflare Access asks each visitor for their email and lets in only the people you list. On a
-phone the app fills the screen and the controls move into a Menu button. Each published snapshot
-stays unchanged, and a later edit becomes a new snapshot beside it. See
+nothing fetched from the internet, and gives you the deploy command. It never deploys or changes
+your Cloudflare account. Cloudflare Access asks each visitor for their email and lets in only
+the people you list. On a phone the app fills the screen and the controls move into a Menu
+button. Each published snapshot stays unchanged, and a later edit becomes a new snapshot beside
+it. See
 [Share prototypes with collaborators](/docs/collaboration/share-prototypes) for the setup, and
 [Publish](/docs/skills/woostack-prototype#publish) for the skill's steps.
 
