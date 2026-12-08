@@ -7,14 +7,14 @@ import { StackRuntimeDiagram, StackDeliveryDiagram } from "../../components/stac
 
 This stack is a starting point for a TypeScript product with a public website, a signed-in
 web application, and an API. It favors static public content and a client-rendered app,
-released together on Cloudflare Workers. Mobile and desktop apps are optional additions.
+each deployed as its own Worker in the project's own Cloudflare account. Mobile and desktop apps are optional additions.
 
 These are recommendations, not requirements for using Woostack. Existing repositories keep
 their selected technologies and conventions. This documentation site itself uses Astro
 and Fumadocs; its implementation and deployment are described in the
 [docs app README](https://github.com/howarewoo/woostack/blob/main/apps/docs/README.md).
 
-For deployment steps, see [Deploy a full-stack Cloudflare Worker](/docs/guides/deploy-cloudflare).
+For deployment steps, see [Deploy to Cloudflare Workers](/docs/guides/deploy-cloudflare).
 For the engineering principles behind application boundaries, see
 [Repository structure and rules](/docs/concepts/repository-rules).
 
@@ -37,7 +37,7 @@ certified compatibility matrix.
 | Authentication | Managed Neon Auth | Provides managed authentication; the API still verifies sessions and enforces authorization. |
 | Web UI | Base UI primitives, plain CSS (CSS modules or stylesheets), JSON design tokens | Supplies accessible web controls styled only through CSS variables generated from [design tokens](#styling-and-design-tokens). |
 | Documentation | Fumadocs with Astro | Adds documentation layouts, MDX content, and static search to the public site. |
-| Deployment | Cloudflare Workers, Wrangler, GitHub Actions | Releases public assets, app assets, and the API as one unit per environment. |
+| Deployment | Cloudflare Workers, Wrangler, GitHub Actions | Deploys each app as its own Worker, in one Cloudflare account per project, from one release workflow. |
 
 Supporting tools depend on what the product needs:
 
@@ -314,31 +314,42 @@ static rendering.
 
 ## Runtime architecture
 
-The proposed deployment uses **one Cloudflare Worker per environment** with
-[two Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/):
+Each project gets **its own Cloudflare account**, and each app in it is **its own Worker**:
 
-| Host | Responsibility |
-| --- | --- |
-| `example.com` | Astro public site, including blog and documentation |
-| `app.example.com` | React app at `/` and Hono API at `/api` and `/api/*` |
+| Worker | Attached to | Responsibility |
+| --- | --- | --- |
+| Landing | `example.com`, as a Custom Domain | Astro public site, including blog and documentation |
+| App | `app.example.com`, as a Custom Domain | React app |
+| API | `app.example.com/api/*`, as a zone route | Hono API on the app's origin |
+| Optional extras | Their own subdomain or path | Separate apps, such as a [Cher Ami](https://github.com/howarewoo/cherami) feedback board on `feedback.example.com` |
 
 <StackRuntimeDiagram id="stack-runtime" />
+
+Workers and D1 token permissions apply to a whole account. In a shared account, one project's
+deploy token can change another project's Workers and data. A separate account limits each token
+to its project, and gives each project its own billing, usage limits, and member access.
 
 A visitor opens a public page on the root host, then follows a link to the app subdomain.
 The app loads its shell and calls `/api/*` on its own origin. Hono verifies the session and
 authorization before accessing protected data. Database credentials stay on the server.
 
-Sharing a Worker does not make the hostnames the same browser origin. Public-site browser calls
-to the app API require an explicit CORS policy. Host-scoped application cookies avoid sharing
-sessions with every subdomain; authentication callbacks must match the intended app origin.
+The API Worker is attached to the app host through a
+[zone route](https://developers.cloudflare.com/workers/configuration/routing/routes/). A route takes
+precedence over a Custom Domain on the same hostname, so `/api/*` reaches the API and every other
+path reaches the app. The app and API share one origin: the session cookie stays scoped to
+`app.example.com` and app calls need no CORS. The root host is a different origin, so public-site
+browser calls to the API need an explicit CORS policy. Authentication callbacks must match the app origin.
 
-The [ASSETS binding matches pathnames, not hostnames](https://developers.cloudflare.com/workers/static-assets/binding/#runtime-api-reference).
-The Worker therefore selects the host before looking up a file in the internal `/site/` or `/app/`
-asset namespace. Only app-host HTML navigation can fall back to the SPA shell. Missing public pages,
-API routes, and static files remain 404 responses.
+The landing and app Workers serve only static assets, so their requests run no Worker code.
+The landing Worker returns 404 for missing pages and files. The app Worker returns its shell for
+any path without a matching file, so client-side routes load on reload.
 
-Worker-first dispatch also invokes code for asset requests. A single release unit means both apps
-share deployment timing and Worker configuration. Cloudflare does not require this topology.
+Separate Workers deploy and roll back on their own. An optional extra, such as a feedback board,
+ships without touching the app. A release that changes both the app and the API is two deployments,
+so the API must stay compatible with the app version that is live.
+
+An extra Worker can take its own subdomain as a Custom Domain, or a path on an existing host
+through a zone route, such as `example.com/feedback/*`, if the app supports serving under a base path.
 
 ### Source apps and releases
 
@@ -346,8 +357,8 @@ The diagram uses example paths for a downstream application, not this repository
 
 <StackDeliveryDiagram id="stack-delivery" />
 
-GitHub Actions builds the separate sources, assembles both asset namespaces, and verifies the Worker
-before release. The Worker and both frontends deploy together. Database migrations remain an explicit
+One GitHub Actions release workflow builds and verifies every app, then deploys each Worker with
+Wrangler and one API token scoped to the project's account. Database migrations remain an explicit
 release step with their own compatibility and recovery requirements. A Worker rollback does not
 undo a database migration.
 
@@ -510,7 +521,7 @@ Production public pages must not inherit preview indexing restrictions.
 Limited client JavaScript, sized images, and stable layouts support loading and interaction quality.
 [Core Web Vitals](https://developers.google.com/search/docs/appearance/core-web-vitals) measure those
 outcomes; a rendering choice alone does not establish performance or ranking. The
-[deployment checks](/docs/guides/deploy-cloudflare#2-verify-the-built-application) cover raw HTML,
+[deployment checks](/docs/guides/deploy-cloudflare#3-verify-the-built-apps) cover raw HTML,
 metadata, search, and status codes. Search Console and PageSpeed Insights supply production evidence.
 
 ## Scaling the stack
