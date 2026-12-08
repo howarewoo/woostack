@@ -344,14 +344,14 @@ test("setup writes a static-assets Worker folder and prints the deploy and Acces
   const text = formatReport(report);
   assert.ok(text.includes(`  cd ${real} && npx wrangler deploy\n`));
   assert.match(text, /Nothing is deployed/);
-  assert.match(text, /Identity providers > Add new identity provider > One-time PIN/);
+  assert.match(text, /Identity providers > Add an identity provider > One-time PIN/);
   assert.match(text, /Include > Emails/);
   assert.match(text, /Never allow by\s+"Login Methods: One-time PIN" alone/);
   assert.match(
     text,
-    /Workers & Pages > prototypes > Access > Protect this Worker behind Access > All traffic/,
+    /Workers & Pages > prototypes > Access > Worker Access > Enable access\. Set Scope to All traffic/,
   );
-  assert.match(text, /session duration to 1 week/);
+  assert.match(text, /Session duration to 7 days/);
   assert.equal(report.accessConfirmed, false);
   assert.match(text, /no snapshot can be published into this folder until Access is\s+confirmed/);
   assert.ok(text.includes(`--worker ${real} --confirm-access`));

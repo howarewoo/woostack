@@ -23,7 +23,10 @@ Cloudflare account, or creates Access applications, policies, or invites; you do
 
 ## 1. Turn on Zero Trust
 
-Access is part of Cloudflare Zero Trust. If the project's account doesn't use it yet:
+Access is part of Cloudflare Zero Trust, which the dashboard also calls Cloudflare One. It may
+already be on: for example, protecting a Worker's preview URLs creates a Zero Trust organization.
+Go to **Protect & connect** > **Zero Trust** > **Overview**. If it shows **Cloudflare One** with a
+team domain and a **Users** count such as "1 of 50 available", skip to step 2. Otherwise:
 
 1. In the [Cloudflare dashboard](https://dash.cloudflare.com/), select **Zero Trust**.
 2. Choose a team name. It becomes your team domain, `<team-name>.cloudflareaccess.com`.
@@ -78,6 +81,11 @@ sign-in is on:
 cd ~/prototypes/example-project && npx wrangler deploy
 ```
 
+Run Wrangler from the Worker folder, never from your home folder. In your home folder Wrangler
+creates a `~/.wrangler` folder, and later runs read it as their settings folder and stop finding
+your login. If that happens, delete `~/.wrangler`. A first deploy can also fail with a Cloudflare
+API error `[code: 10013]`; run the same command again.
+
 Wrangler prints the Worker's address, `https://prototypes.<your-subdomain>.workers.dev`. To use a
 hostname such as `proto.example.com` on a domain in the same account, add a
 [Custom Domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
@@ -88,22 +96,26 @@ and deploy again. Later publishes keep your edits to `wrangler.jsonc`.
 
 New Zero Trust organizations don't include email codes by default.
 
-1. Go to **Zero Trust** > **Integrations** > **Identity providers**.
-2. Under **Your identity providers**, select **Add new identity provider**.
-3. Select **One-time PIN**.
+1. Go to **Zero Trust** > **Integrations** > **Identity providers**. The page is titled
+   **Identity provider integrations**.
+2. Select **Add an identity provider**.
+3. On **Add a login method**, select **One-time PIN**. It is added at once, with no form to save,
+   and appears in the list next to any existing login method, such as **Cloudflare**.
 
 A code expires 10 minutes after it is requested, works once, and a new request replaces the
 previous code. See [One-time PIN login](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/).
 
 ## 4. List the collaborators in a policy
 
-1. Go to **Zero Trust** > **Access controls** > **Policies** and select **Add a policy**.
-2. Name it, for example `Prototype collaborators`, and set **Action** to **Allow**.
-3. Leave the session duration as the application's, which you set in the next step.
-4. Add an **Include** rule with the **Emails** selector and each collaborator's address, including
-   your own. To let in a whole organization, use **Emails ending in** with its domain, such as
-   `@client.example`.
-5. Select **Save**.
+1. Go to **Zero Trust** > **Access controls** > **Policies**. Under **Reusable policies**, select
+   **Add a policy**.
+2. Under **Include**, choose the **Emails** selector and type each collaborator's address,
+   including your own, pressing Enter after each one. To let in a whole organization, use
+   **Emails ending in** with its domain, such as `@client.example`.
+3. Set **Policy Name**, for example `Prototype collaborators`. **Action** is already **Allow**.
+4. Leave **Policy session duration** as **Same as application session duration**; you set it in
+   the next step.
+5. Select **Save policy**.
 
 Never allow by **Login Methods: One-time PIN** alone or by **Everyone**: Cloudflare lists both as
 [misconfigurations that let anyone in](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/#common-cloudflare-access-misconfigurations),
@@ -113,12 +125,15 @@ because anyone with an email address can receive a code. See
 ## 5. Protect the Worker
 
 1. Go to **Workers & Pages** and select the `prototypes` Worker.
-2. Select the **Access** tab, then **Protect this Worker behind Access**.
-3. Choose **All traffic**.
-4. Under **Authentication policy**, select the `Prototype collaborators` policy. The dialog's quick
-   options allow a whole Cloudflare account or an email domain, so pick the existing policy instead.
-5. Set the session duration to 1 week.
-6. Select **Apply Access**.
+2. Select the **Access** tab. Under **Worker policies** > **Worker Access**, select
+   **Enable access**. Cloudflare's docs call this button **Protect this Worker behind Access**.
+3. In **Manage Worker access**, set **Scope** to **All traffic**.
+4. Open **Authentication policy** and choose the `Prototype collaborators` policy. The list
+   starts with quick options for a whole Cloudflare account or an email domain, so pick your
+   policy below them.
+5. Set **Session duration** to **7 days**, the longest this dialog offers. It starts at 24 hours.
+6. Select **Apply Access**. The tab then shows **Worker Access**: **All traffic**, "Require login
+   on every URL: production and previews", and the policy with its addresses.
 
 This protects every address of the Worker: its routes, Custom Domains, `workers.dev` hostname, and
 previews. Static assets stay protected even though no Worker code runs. See
@@ -155,8 +170,11 @@ cd ~/prototypes/example-project && npx wrangler deploy
 ```
 
 Send the link, `https://prototypes.<your-subdomain>.workers.dev/settings/checkpoint-1/`, to the
-people in the policy. They enter their email, select **Send login code**, and type the code from
-the email. On a phone the app fills the screen and the controls move into a Menu button.
+people in the policy. The sign-in page is titled "Log in to prototypes - Cloudflare Workers". They
+enter their email under **Email**, select **Send login code**, type the 6-digit code on
+**Enter your code**, and select **Verify**. The email's subject is "Cloudflare Access login code
+for" the Worker's hostname, and in testing it arrived within 20 seconds. On a phone the app fills
+the screen and the controls move into a Menu button.
 
 Each snapshot stays unchanged. A later version gets a new label, such as `checkpoint-2`, beside
 the older ones, so earlier links keep working. Keep the folder: a deploy replaces everything the
@@ -189,6 +207,7 @@ must belong to an active zone in your account.
 3. Choose the Worker's Custom Domain, such as `proto.example.com`, and set the path to the
    prototype, such as `settings`.
 4. Under **Access policies**, add the new policy. Set the session duration to 1 week, and save.
+   Unlike the Worker dialog, an application's session duration goes up to one month.
 
 A hostname or path application takes precedence over the Worker's own protection, so only the new
 policy decides who opens `/settings/` and the snapshots under it. See
@@ -200,7 +219,7 @@ and [self-hosted applications](https://developers.cloudflare.com/cloudflare-one/
 
 | Setting | Recommendation | Why |
 | --- | --- | --- |
-| Application session | 1 week | Collaborators aren't asked for a code on every visit. Cloudflare allows anything from an immediate timeout to one month, and defaults to 24 hours. |
+| Application session | 1 week (7 days) | Collaborators aren't asked for a code on every visit. The Worker's **Manage Worker access** dialog offers 1 hour, 6 hours, 24 hours or 7 days and starts at 24 hours. The Access application under **Access controls** > **Applications** allows anything from an immediate timeout to one month. |
 | Seats | Remove people when a review ends | Each person who signs in holds one seat until you remove them. Zero Trust Free has 50; once they are used, new people are blocked. |
 
 See [Session management](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/).
@@ -220,9 +239,10 @@ Seat expiration can remove people automatically after one month to one year with
 
 | Symptom | Check and fix |
 | --- | --- |
-| The code never arrives | Check that the address is in the policy: Cloudflare sends codes only to allowed addresses, though the page always says **A code has been emailed to you**. Look in spam, and ask the mail administrator to allowlist the sender domain `notify.cloudflare.com`. |
+| The code never arrives | Check that the address is in the policy: Cloudflare sends codes only to allowed addresses, though the page always says "A code has been emailed to" the address. Look in spam, and ask the mail administrator to allowlist the sender domain `notify.cloudflare.com`. |
 | **This One-Time PIN has already been used** | A mail security scanner probably opened the email's link first. Select **Request new code**, and allowlist `notify.cloudflare.com` and `noreply@notify.cloudflare.com` in the scanner. |
-| **That account does not have access.** | The code was wrong or old. Request a new code and use only the latest email. |
+| **That account does not have access.** | The code was wrong or old, or the address isn't in the policy. Check the policy, request a new code with **Resend**, and use only the latest email. |
+| Wrangler suddenly asks for `CLOUDFLARE_API_TOKEN` in a non-interactive environment, or `npx wrangler whoami` no longer shows your account | A `~/.wrangler` folder in your home folder hides your login. Delete it and run Wrangler from the Worker folder. |
 | The link opens without sign-in | Check that the Worker's **Access** tab shows **All traffic** and that the policy doesn't allow **Everyone** or **Login Methods** alone. |
 | The link returns 404 | Check that the snapshot is in the folder you deployed, under the same path. |
 | New people are blocked after it worked for others | Check seats under **Zero Trust** overview and remove people whose review ended. |
