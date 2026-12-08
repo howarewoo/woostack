@@ -174,10 +174,29 @@ deploy.
 
 Add a `preview` [Wrangler environment](https://developers.cloudflare.com/workers/wrangler/environments/)
 to each configuration and deploy it with `--env preview`. Wrangler names the preview Worker
-`<name>-preview`. Routes and bindings are not inherited by environments, so set both. For example,
-use `preview.example.com` for the landing Worker, `app-preview.example.com` for the app Worker, and
-`app-preview.example.com/api/*` with a preview Hyperdrive configuration for the API Worker. Never attach
-production hostnames or bindings to a preview.
+`<name>-preview`.
+
+An environment [inherits `routes`](https://developers.cloudflare.com/workers/wrangler/configuration/#inheritable-keys)
+from the top level, so a preview without its own `routes` would try to claim the production hostname
+or route. Bindings such as `hyperdrive` are not inherited. Give every preview environment its own
+`routes`, and its own bindings where the Worker has any. For example, add this to the API Worker's
+configuration:
+
+```jsonc
+"env": {
+  "preview": {
+    "routes": [{ "pattern": "app-preview.example.com/api/*", "zone_name": "example.com" }],
+    "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<preview-hyperdrive-id>" }]
+  }
+}
+```
+
+Likewise, set the landing Worker's preview `routes` to
+`[{ "pattern": "preview.example.com", "custom_domain": true }]` and the app Worker's to
+`[{ "pattern": "app-preview.example.com", "custom_domain": true }]`.
+Deploy the app preview before the API preview, for the same DNS reason as production. After the first
+preview deploy, check that each `-preview` Worker lists only preview hosts under **Domains & Routes**.
+Never attach production hostnames or bindings to a preview.
 
 ### Connect authentication and the database
 
