@@ -1,4 +1,4 @@
-const productionOrigin = "https://woostack-docs.adam-nathaniel-woo.workers.dev";
+const productionOrigin = "https://woostack.adam-nathaniel-woo.workers.dev";
 
 // Build-time only: request headers must not influence prerendered metadata.
 export function getSiteOrigin(value = process.env.DOCS_SITE_ORIGIN ?? productionOrigin) {
