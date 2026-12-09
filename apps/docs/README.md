@@ -31,7 +31,7 @@ settings are scoped locally. Configure custom rules or overrides under `.oxlintr
 ## Social metadata origin
 
 Social image URLs are prerendered at build time. By default they use the production documentation
-site at `https://woostack-docs.adam-nathaniel-woo.workers.dev`. For another deployment, set the
+site at `https://woostack.adam-nathaniel-woo.workers.dev`. For another deployment, set the
 non-secret `DOCS_SITE_ORIGIN` build variable to its trusted HTTPS origin before building:
 
 ```bash
@@ -47,7 +47,7 @@ This variable changes metadata, not deployment routing or account settings.
 
 ## Deploy to Cloudflare Workers
 
-The app uses the Astro Cloudflare adapter. `wrangler.jsonc` owns the `woostack-docs`
+The app uses the Astro Cloudflare adapter. `wrangler.jsonc` owns the `woostack`
 Worker name, entrypoint, compatibility settings, and Preview configuration.
 
 Every page, Markdown file (`/llms.txt`, `/llms-full.txt`, `/llms.mdx/docs/...`,
@@ -82,7 +82,7 @@ are generated into `_redirects`.
    `pnpm dev --filter=docs` continues to use the Astro development server.
    To check deployment packaging without publishing, run `npx wrangler deploy --dry-run`.
 
-3. Connect the repository to the `woostack-docs` Worker in Cloudflare Workers Builds.
+3. Connect the repository to the `woostack` Worker in Cloudflare Workers Builds.
    Configure both **Production** and **Previews Base** under **Settings > Builds**:
 
    | Setting | Value |

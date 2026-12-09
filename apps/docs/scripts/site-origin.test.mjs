@@ -19,7 +19,7 @@ function configuredOrigin(value) {
 }
 
 test("unset origin uses the production site, not localhost", () => {
-  assert.equal(configuredOrigin(), "https://woostack-docs.adam-nathaniel-woo.workers.dev/");
+  assert.equal(configuredOrigin(), "https://woostack.adam-nathaniel-woo.workers.dev/");
 });
 
 test("explicit build origin resolves relative social images", () => {
