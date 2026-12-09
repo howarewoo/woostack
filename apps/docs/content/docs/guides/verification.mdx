@@ -39,7 +39,7 @@ A missing command or broken link will leave that instruction unverified.
 ```
 
 Use the target repository's policy. In Woostack itself, the
-[root validation policy](https://github.com/howarewoo/woostack/blob/main/AGENTS.md#validation)
+[root validation policy](https://github.com/woostack-labs/woostack/blob/main/AGENTS.md#validation)
 distinguishes prose inspection, parser and asset tests, and rendering or build checks. A wording
 edit alone does not require a production build; a changed MDX component or route may.
 
@@ -58,14 +58,14 @@ alone is not a reason to rerun it.
 
 Rerun affected checks when inputs change or equivalence is uncertain. New combinations need evidence
 for their interactions even if each component passed separately. See
-[evidence reuse](https://github.com/howarewoo/woostack/blob/main/shared/references/tdd.md#when-evidence-still-applies).
+[evidence reuse](https://github.com/woostack-labs/woostack/blob/main/shared/references/tdd.md#when-evidence-still-applies).
 
 ## 4. Report results at the affected boundary
 
 State what ran, what it showed, and what remains unverified. Failed, timed-out, cancelled,
 unavailable, or unrun required checks leave the affected outcome unverified. This includes
 pre-existing failures. Name the unmet criterion and the actor or changed condition needed to resume.
-For stalled checks, follow [bounded diagnosis](https://github.com/howarewoo/woostack/blob/main/shared/references/tdd.md#slow-checks-bounded-diagnosis-no-waiver)
+For stalled checks, follow [bounded diagnosis](https://github.com/woostack-labs/woostack/blob/main/shared/references/tdd.md#slow-checks-bounded-diagnosis-no-waiver)
 instead of launching duplicate checks or retrying without new evidence.
 
 Keep implementation acceptance, PR publication, dependent-work readiness, and merge or release

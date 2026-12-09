@@ -35,7 +35,7 @@ With Node.js and pnpm installed, run this from your project's repository root
 to install the collection for your coding assistant:
 
 ```bash
-pnpx skills add howarewoo/woostack
+pnpx skills add woostack-labs/woostack
 ```
 
 Each skill installs separately and bundles its reusable Woostack procedures, so it needs no sibling
@@ -43,7 +43,7 @@ Woostack skill or source checkout. Installing or updating one does not mutate th
 To install only Execute:
 
 ```bash
-pnpx skills add howarewoo/woostack --skill woostack-execute
+pnpx skills add woostack-labs/woostack --skill woostack-execute
 ```
 
 A single-skill install changes only which directories arrive, not the workflow's semantics.
@@ -62,7 +62,7 @@ for clear layouts, labels, and keyboard navigation. It works independently with 
 toolkit. To install only this utility:
 
 ```bash
-pnpx skills add howarewoo/woostack --skill tui-design
+pnpx skills add woostack-labs/woostack --skill tui-design
 ```
 
 See [Design a clear terminal interface](apps/docs/content/docs/guides/tui-design.mdx) for review,

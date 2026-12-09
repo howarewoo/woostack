@@ -100,11 +100,11 @@ test("rewriteLinks maps relative targets to GitHub, leaves absolute and anchors"
   const r = (s) => rewriteLinks(s, "woostack-whiteboard");
   assert.equal(
     r("[wt](references/worktrees.md#base-and-recovery)"),
-    "[wt](https://github.com/howarewoo/woostack/blob/main/skills/woostack-whiteboard/references/worktrees.md#base-and-recovery)",
+    "[wt](https://github.com/woostack-labs/woostack/blob/main/skills/woostack-whiteboard/references/worktrees.md#base-and-recovery)",
   );
   assert.equal(
     r("[self](references/github-procedure.md)"),
-    "[self](https://github.com/howarewoo/woostack/blob/main/skills/woostack-whiteboard/references/github-procedure.md)",
+    "[self](https://github.com/woostack-labs/woostack/blob/main/skills/woostack-whiteboard/references/github-procedure.md)",
   );
   assert.equal(r("[ext](https://example.com)"), "[ext](https://example.com)");
   assert.equal(r("[here](#section)"), "[here](#section)");
@@ -146,7 +146,7 @@ test("renderPage emits title/description and source links for public phases", ()
   assert.match(page, /description: "Plan a feature: end to end\."/); // JSON-quoted, colon-safe
   assert.match(
     page,
-    /\[View source on GitHub\]\(https:\/\/github\.com\/howarewoo\/woostack\/blob\/main\/skills\/woostack-whiteboard\/SKILL\.md\)/,
+    /\[View source on GitHub\]\(https:\/\/github\.com\/woostack-labs\/woostack\/blob\/main\/skills\/woostack-whiteboard\/SKILL\.md\)/,
   );
 });
 

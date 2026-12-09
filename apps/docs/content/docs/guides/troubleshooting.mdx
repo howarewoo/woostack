@@ -46,7 +46,7 @@ and [Orchestrate](/docs/skills/woostack-orchestrate).
 
 Search the exact repository for the issue identity or matching branch PR and read its current state.
 A timeout or lost response is not proof of failure. Preserve any confirmed write and resume only
-the unverified step. Follow the [delivery procedure](https://github.com/howarewoo/woostack/blob/main/shared/references/delivery.md).
+the unverified step. Follow the [delivery procedure](https://github.com/woostack-labs/woostack/blob/main/shared/references/delivery.md).
 
 ## A prior worker may still be active
 
@@ -60,7 +60,7 @@ alone is insufficient. Independent work can continue in a separate owned workspa
 
 Read the command, output, and affected path. Correct in-scope failures and rerun affected checks.
 If a required check cannot run, name the unverified criterion and what must change before resuming.
-A worker summary cannot supply missing evidence. Use [bounded diagnosis](https://github.com/howarewoo/woostack/blob/main/shared/references/tdd.md#slow-checks-bounded-diagnosis-no-waiver)
+A worker summary cannot supply missing evidence. Use [bounded diagnosis](https://github.com/woostack-labs/woostack/blob/main/shared/references/tdd.md#slow-checks-bounded-diagnosis-no-waiver)
 instead of repeated unchanged attempts. [Debug](/docs/skills/woostack-debug) can investigate without editing.
 
 ## A diagnosis claims the directory is not a Git repository
@@ -90,7 +90,7 @@ host's installed-skill list, preserve any customizations, and remove only the re
 Install Prototype in the intended host/scope using the supported installer, for example:
 
 ```bash
-pnpx skills add howarewoo/woostack --skill woostack-prototype
+pnpx skills add woostack-labs/woostack --skill woostack-prototype
 ```
 
 Confirm that Prototype is discoverable and the retired Design copy is no longer active. Installing

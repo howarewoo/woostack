@@ -13,7 +13,7 @@ export function Home(props: ProviderProps) {
         links={[
           { text: "Documentation", url: "/docs" },
           { text: "Workflow", url: "/#workflow", active: "none" },
-          { text: "GitHub", url: "https://github.com/howarewoo/woostack", external: true },
+          { text: "GitHub", url: "https://github.com/woostack-labs/woostack", external: true },
         ]}
         githubUrl={undefined}
       >

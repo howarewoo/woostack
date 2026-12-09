@@ -1,7 +1,7 @@
 ---
 name: woostack-qa
 description: Use for report-only browser QA of a running web app, focused functional or regression reviews, and fix retests; invoke as /woostack-qa.
-install: pnpx skills add howarewoo/woostack
+install: pnpx skills add woostack-labs/woostack
 ---
 
 # woostack-qa
