@@ -7,7 +7,7 @@ import { validateSkillAssets } from "./skill-assets.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SKILLS_DIR = path.resolve(__dirname, "..", "..", "..", "skills");
 const OUT_DIR = path.resolve(__dirname, "..", "content", "docs", "skills");
-const GH_BASE = "https://github.com/howarewoo/woostack/blob/main";
+const GH_BASE = "https://github.com/woostack-labs/woostack/blob/main";
 export const PUBLIC_ORDER = [
   "using-woostack",
   "woostack-init",

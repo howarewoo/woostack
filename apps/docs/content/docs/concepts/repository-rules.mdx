@@ -10,9 +10,9 @@ new directory layout.
 
 These principles help determine where a change belongs, which behavior it must preserve, and what
 evidence is enough to trust it. The canonical rules live in
-[implementation patterns](https://github.com/howarewoo/woostack/blob/main/shared/references/patterns.md),
-[deployment and operations](https://github.com/howarewoo/woostack/blob/main/shared/references/infrastructure.md),
-and [verification guidance](https://github.com/howarewoo/woostack/blob/main/shared/references/tdd.md).
+[implementation patterns](https://github.com/woostack-labs/woostack/blob/main/shared/references/patterns.md),
+[deployment and operations](https://github.com/woostack-labs/woostack/blob/main/shared/references/infrastructure.md),
+and [verification guidance](https://github.com/woostack-labs/woostack/blob/main/shared/references/tdd.md).
 Implementing skills bundle the applicable references; readers do not need to install another
 workflow to use them.
 
@@ -44,7 +44,7 @@ and error handling still matter, but a pass-through mapping layer adds no useful
 
 This rule applies to new or materially changed boundary flows. It is not a reason to migrate untouched
 integrations during an unrelated task. The
-[boundary contract](https://github.com/howarewoo/woostack/blob/main/shared/references/patterns.md#3-application-boundary-adapters)
+[boundary contract](https://github.com/woostack-labs/woostack/blob/main/shared/references/patterns.md#3-application-boundary-adapters)
 defines the scope, including its exclusion of ordinary in-process calls and database persistence mapping.
 
 ## Types and validation protect different boundaries
@@ -71,7 +71,7 @@ An approved break follows the project's migration or versioning policy.
 Where compatibility is explicitly unnecessary, callers, tests, and documentation can change together,
 and replaced paths can be removed without aliases for hypothetical consumers. Data preservation is
 separate: permission to break an API does not authorize discarding stored data. The
-[compatibility rules](https://github.com/howarewoo/woostack/blob/main/shared/references/patterns.md#4-api-compatibility)
+[compatibility rules](https://github.com/woostack-labs/woostack/blob/main/shared/references/patterns.md#4-api-compatibility)
 keep these decisions distinct.
 
 ## Dependency ownership makes builds reproducible
@@ -122,7 +122,7 @@ private data; client-side routing and indexing controls do not.
 Structured telemetry helps explain failures only when credentials and personal data are redacted
 before transmission. Connection limits, retries, backups, and restoration also belong to the
 project's operating design, not implicit framework defaults. See the
-[operations reference](https://github.com/howarewoo/woostack/blob/main/shared/references/infrastructure.md)
+[operations reference](https://github.com/woostack-labs/woostack/blob/main/shared/references/infrastructure.md)
 for the full requirements.
 
 ## Applying these principles with Woostack
@@ -134,7 +134,7 @@ overwriting existing content. [Init](/docs/skills/woostack-init) separately owns
 
 Once Git exists, [workspace guidance](/docs/concepts/worktrees) governs isolation and ownership.
 Implementing workflows perform requested Git and PR delivery through the shared
-[delivery procedure](https://github.com/howarewoo/woostack/blob/main/shared/references/delivery.md).
+[delivery procedure](https://github.com/woostack-labs/woostack/blob/main/shared/references/delivery.md).
 An ordinary implementation request authorizes local edits and checks, not an automatic push or PR.
 New PRs open ready for review, or as drafts only when requested or when they publish unmet or
 unverified acceptance. Merging remains a human decision. The

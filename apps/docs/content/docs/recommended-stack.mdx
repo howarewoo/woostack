@@ -12,7 +12,7 @@ each deployed as its own Worker in the project's own Cloudflare account. Mobile 
 These are recommendations, not requirements for using Woostack. Existing repositories keep
 their selected technologies and conventions. This documentation site itself uses Astro
 and Fumadocs; its implementation and deployment are described in the
-[docs app README](https://github.com/howarewoo/woostack/blob/main/apps/docs/README.md).
+[docs app README](https://github.com/woostack-labs/woostack/blob/main/apps/docs/README.md).
 
 For deployment steps, see [Deploy to Cloudflare Workers](/docs/guides/deploy-cloudflare).
 For the engineering principles behind application boundaries, see
@@ -321,7 +321,7 @@ Each project gets **its own Cloudflare account**, and each app in it is **its ow
 | Landing | `example.com`, as a Custom Domain | Astro public site, including blog and documentation |
 | App | `app.example.com`, as a Custom Domain | React app |
 | API | `app.example.com/api/*`, as a zone route | Hono API on the app's origin |
-| Optional extras | Their own subdomain or path | Separate apps, such as a [Cher Ami](https://github.com/howarewoo/cherami) feedback board on `feedback.example.com` |
+| Optional extras | Their own subdomain or path | Separate apps, such as a [Cher Ami](https://github.com/woostack-labs/cherami) feedback board on `feedback.example.com` |
 
 <StackRuntimeDiagram id="stack-runtime" />
 

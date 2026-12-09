@@ -24,7 +24,7 @@ export function HomePage() {
               Get started <ArrowRight aria-hidden="true" size={18} />
             </a>
             <a
-              href="https://github.com/howarewoo/woostack"
+              href="https://github.com/woostack-labs/woostack"
               className={`${styles.button} ${styles.secondary}`}
             >
               View on GitHub <ArrowUpRight aria-hidden="true" size={18} />
@@ -43,7 +43,7 @@ export function HomePage() {
       <div className={styles.install}>
         <div>
           <span className={styles.installLabel}>Install the skills</span>
-          <code>pnpx skills add howarewoo/woostack</code>
+          <code>pnpx skills add woostack-labs/woostack</code>
         </div>
         <p>
           Install the collection or just the skills you need.
@@ -78,7 +78,7 @@ export function HomePage() {
         </a>
         <nav aria-label="Footer">
           <a href="/docs">Documentation</a>
-          <a href="https://github.com/howarewoo/woostack">GitHub</a>
+          <a href="https://github.com/woostack-labs/woostack">GitHub</a>
         </nav>
       </footer>
     </div>
